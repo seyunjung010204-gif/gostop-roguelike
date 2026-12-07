@@ -1,0 +1,33 @@
+{
+  "name": "gostop-roguelike",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/seyunjung010204-gif/gostop-roguelike.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/seyunjung010204-gif/gostop-roguelike/issues"
+  },
+  "homepage": "https://github.com/seyunjung010204-gif/gostop-roguelike#readme",
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "@fontsource/east-sea-dokdo": "^5.3.1",
+    "@fontsource/nanum-brush-script": "^5.3.1",
+    "@fontsource/nanum-myeongjo": "^5.3.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}
