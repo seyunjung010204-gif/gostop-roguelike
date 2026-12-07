@@ -30,6 +30,7 @@ export interface MatchResult {
 
 export interface MatchOptions {
   winScore: number; // 맞고 7점
+  winScores?: [number, number]; // 플레이어별로 다를 때 (요괴 능력)
   rules: ScoreRules;
   starter: P;
   // 요괴 특수 능력 등에서 덱을 조작할 때 쓰는 훅
@@ -254,7 +255,8 @@ export class Match {
 
   private afterTurn(p: P) {
     const s = this.score(p).total;
-    if (s >= this.opts.winScore && s > this.goScore[p]) {
+    const need = this.opts.winScores ? this.opts.winScores[p] : this.opts.winScore;
+    if (s >= need && s > this.goScore[p]) {
       if (this.hands[p].length === 0) {
         this.stop(p); // 마지막 패면 자동 스톱
         return;
