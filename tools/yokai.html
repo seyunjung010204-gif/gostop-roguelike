@@ -1,11 +1,11 @@
 <!doctype html><html><body style="margin:0;background:#120c0a">
-<div id="g" style="display:grid;grid-template-columns:repeat(5,256px);gap:8px;padding:8px"></div>
+<div id="g" style="display:grid;grid-template-columns:repeat(5,320px);gap:8px;padding:8px"></div>
 <script type="module">
 import { YOKAI } from '../src/core/yokai';
 import { drawYokai, drawEye, YW, YH } from '../src/gfx/yokaiArt';
 const box = document.getElementById('g');
 for (const y of YOKAI.flat()) {
-  const cv = document.createElement('canvas'); cv.width = YW; cv.height = YH; cv.style.width = '256px';
+  const cv = document.createElement('canvas'); cv.width = YW; cv.height = YH; cv.style.width = "320px";
   const g = cv.getContext('2d'); const d = drawYokai(g, y);
   for (const e of d.eyes) drawEye(g, e.x * YW, e.y * YH, e.r, y.eye);
   box.appendChild(cv);

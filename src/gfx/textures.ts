@@ -115,42 +115,114 @@ const talismanUrlCache = new Map<string, string>();
 export function talismanImage(glyph: string, color: string, label: string) {
   const key = glyph + color + label;
   if (talismanUrlCache.has(key)) return talismanUrlCache.get(key)!;
+  // 글자마다 같은 모양이 나오도록 시드
+  let sd = 0;
+  for (const ch of key) sd = (sd * 31 + ch.charCodeAt(0)) >>> 0;
+  const R = () => { sd = (sd * 1103515245 + 12345) >>> 0; return (sd >>> 8) / 16777216; };
+  const rr = (a: number, b: number) => a + (b - a) * R();
+  const W = 200, H = 320;
   const cv = document.createElement('canvas');
-  cv.width = 200; cv.height = 320;
+  cv.width = W; cv.height = H;
   const g = cv.getContext('2d')!;
-  // 누런 한지
-  const grd = g.createLinearGradient(0, 0, 0, 320);
-  grd.addColorStop(0, '#e8cf7a'); grd.addColorStop(1, '#c9a850');
-  g.fillStyle = grd;
-  g.fillRect(0, 0, 200, 320);
-  g.globalAlpha = 0.12;
-  for (let i = 0; i < 300; i++) { g.fillStyle = '#6a4a10'; g.fillRect(Math.random() * 200, Math.random() * 320, 2, 2); }
-  g.globalAlpha = 1;
-  g.strokeStyle = '#a01818';
-  g.lineWidth = 5;
-  g.strokeRect(10, 10, 180, 300);
-  g.lineWidth = 2;
-  g.strokeRect(18, 18, 164, 284);
-  // 주사로 쓴 글자
-  g.fillStyle = '#b01a1a';
-  g.font = 'bold 120px "Nanum Brush Script", "Nanum Myeongjo", serif';
+  // 찢기고 해진 누런 종이
+  g.beginPath();
+  const edge: [number, number][] = [];
+  for (let x = 4; x < W - 4; x += 8) edge.push([x, 4 + rr(-2, 3)]);
+  for (let y = 4; y < H - 4; y += 8) edge.push([W - 4 + rr(-3, 2), y]);
+  for (let x = W - 4; x > 4; x -= 8) edge.push([x, H - 4 + rr(-4, 2)]);
+  for (let y = H - 4; y > 4; y -= 8) edge.push([4 + rr(-2, 3), y]);
+  edge.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+  g.closePath();
+  g.save();
+  g.clip();
+  g.fillStyle = '#cdb26a';
+  g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 14; i++) {
+    const x = rr(0, W), y = rr(0, H), r = rr(20, 90);
+    const gr = g.createRadialGradient(x, y, r * 0.3, x, y, r);
+    gr.addColorStop(0, 'rgba(0,0,0,0)');
+    gr.addColorStop(0.9, R() < 0.5 ? 'rgba(120,80,20,0.35)' : 'rgba(240,220,150,0.3)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 900; i++) { g.fillStyle = R() < 0.6 ? `rgba(90,60,10,${rr(0.05, 0.25)})` : `rgba(255,240,200,${rr(0.05, 0.2)})`; g.fillRect(rr(0, W), rr(0, H), rr(0.5, 2), rr(0.5, 2)); }
+  // 접힌 자국
+  for (const fy of [H * 0.33, H * 0.66]) {
+    g.fillStyle = 'rgba(80,50,10,0.18)';
+    g.fillRect(0, fy + rr(-3, 3), W, 2);
+    g.fillStyle = 'rgba(255,240,200,0.2)';
+    g.fillRect(0, fy + 3, W, 1);
+  }
+  // 가장자리 그을음
+  const vg = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.62);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, 'rgba(60,30,5,0.55)');
+  g.fillStyle = vg;
+  g.fillRect(0, 0, W, H);
+  // 손으로 그은 주사 테두리 (붓이 떨린다)
+  const cinnabar = '#a8160e';
+  const shaky = (pts: [number, number][], w: number) => {
+    for (let k = 0; k < 3; k++) {
+      g.strokeStyle = cinnabar;
+      g.globalAlpha = rr(0.45, 0.85);
+      g.lineWidth = w * rr(0.5, 1);
+      g.lineCap = 'round';
+      g.beginPath();
+      pts.forEach(([x, y], i) => (i ? g.lineTo(x + rr(-1.2, 1.2), y + rr(-1.2, 1.2)) : g.moveTo(x + rr(-1, 1), y + rr(-1, 1))));
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+  };
+  const rect = (x0: number, y0: number, x1: number, y1: number): [number, number][] => {
+    const out: [number, number][] = [];
+    for (let t = 0; t <= 1.001; t += 0.1) out.push([x0 + (x1 - x0) * t, y0]);
+    for (let t = 0; t <= 1.001; t += 0.1) out.push([x1, y0 + (y1 - y0) * t]);
+    for (let t = 0; t <= 1.001; t += 0.1) out.push([x1 - (x1 - x0) * t, y1]);
+    for (let t = 0; t <= 1.001; t += 0.1) out.push([x0, y1 - (y1 - y0) * t]);
+    return out;
+  };
+  shaky(rect(14, 14, W - 14, H - 14), 5);
+  shaky(rect(22, 22, W - 22, H - 22), 2);
+  // 큰 글자: 번진 주사
+  g.save();
+  g.translate(100, 118);
+  g.rotate(rr(-0.06, 0.06));
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.shadowColor = color;
-  g.shadowBlur = 12;
-  g.fillText(glyph, 100, 130);
-  g.shadowBlur = 0;
-  // 부적 문양
-  g.strokeStyle = '#b01a1a';
-  g.lineWidth = 3;
-  g.beginPath();
-  g.moveTo(100, 200); g.lineTo(100, 270);
-  g.moveTo(70, 220); g.quadraticCurveTo(100, 240, 130, 220);
-  g.moveTo(60, 250); g.quadraticCurveTo(100, 275, 140, 250);
-  g.stroke();
-  g.fillStyle = '#5a1010';
-  g.font = 'bold 26px "Nanum Myeongjo", serif';
-  g.fillText(label, 100, 292);
+  g.font = '400 118px "Song Myung", "Nanum Myeongjo", serif';
+  for (let k = 0; k < 4; k++) { g.fillStyle = `rgba(150,15,10,${k ? 0.25 : 0.9})`; g.fillText(glyph, rr(-2, 2) * k, rr(-2, 2) * k); }
+  g.restore();
+  // 부적 문양: 굽이치는 선, 동그라미, 갈고리
+  const cx = 100;
+  let y = 196;
+  const wig: [number, number][] = [];
+  for (let i = 0; i < 9; i++) { wig.push([cx + rr(-34, 34), y]); y += 7; }
+  shaky(wig, 3);
+  shaky([[cx - 40, 214], [cx - 20, 206], [cx, 216], [cx + 20, 206], [cx + 40, 214]], 2.5);
+  g.strokeStyle = cinnabar; g.lineWidth = 2.5; g.globalAlpha = 0.8;
+  g.beginPath(); g.arc(cx + rr(-20, 20), 238, rr(7, 12), 0, Math.PI * 2); g.stroke();
+  g.globalAlpha = 1;
+  shaky([[cx - 30, 258], [cx + 30, 258], [cx + 10, 268], [cx + 34, 272]], 2.5);
+  // 이름 (먹)
+  g.fillStyle = 'rgba(30,15,5,0.85)';
+  g.font = '400 22px "Song Myung", "Nanum Myeongjo", serif';
+  g.textAlign = 'center';
+  g.fillText(label, 100, 296);
+  // 효과색: 모서리에 작은 인장
+  g.fillStyle = color;
+  g.globalAlpha = 0.75;
+  g.fillRect(W - 46 + rr(-2, 2), 30, 18, 18);
+  g.globalAlpha = 1;
+  // 가끔 핏방울
+  if (R() < 0.35) {
+    g.fillStyle = 'rgba(80,5,5,0.75)';
+    const bx = rr(30, 170), by = rr(40, 280);
+    g.beginPath(); g.arc(bx, by, rr(3, 7), 0, Math.PI * 2); g.fill();
+    for (let i = 0; i < 8; i++) { g.beginPath(); g.arc(bx + rr(-18, 18), by + rr(-14, 14), rr(0.6, 2), 0, Math.PI * 2); g.fill(); }
+    g.fillRect(bx - 1, by, 2.4, rr(8, 30));
+  }
+  g.restore();
   const url = cv.toDataURL();
   talismanUrlCache.set(key, url);
   return url;

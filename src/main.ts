@@ -1,8 +1,13 @@
 import '@fontsource/nanum-myeongjo/400.css';
 import '@fontsource/nanum-myeongjo/700.css';
-import '@fontsource/nanum-myeongjo/800.css';
 import '@fontsource/nanum-brush-script/400.css';
+import '@fontsource/song-myung/400.css';
+import '@fontsource/dokdo/400.css';
+import '@fontsource/east-sea-dokdo/400.css';
+import galmuri from 'galmuri/dist/Galmuri11.woff2?url';
+import galmuriBold from 'galmuri/dist/Galmuri11-Bold.woff2?url';
 import './ui/style.css';
+import { applySkin } from './ui/skin';
 import { Stage } from './gfx/stage';
 import { TableView } from './gfx/tableView';
 import { cardImage, talismanImage, clearCardCache } from './gfx/textures';
@@ -415,62 +420,80 @@ async function useConsumable(id: ConsumableId) {
   }
 }
 
-function drawChart(cv: HTMLCanvasElement, hist: number[], color: string) {
-  const w = (cv.width = cv.clientWidth * devicePixelRatio || 560), hh = (cv.height = 110 * devicePixelRatio);
+function drawChart(cv: HTMLCanvasElement, hist: number[]) {
+  const dpr = devicePixelRatio || 1;
+  const w = (cv.width = (cv.clientWidth || 280) * dpr), hh = (cv.height = 110 * dpr);
   const g = cv.getContext('2d')!;
   g.clearRect(0, 0, w, hh);
   const min = Math.min(...hist) * 0.9, max = Math.max(...hist) * 1.1;
-  const X = (i: number) => (i / Math.max(1, hist.length - 1)) * (w - 20) + 10;
-  const Y = (v: number) => hh - 10 - ((v - min) / (max - min || 1)) * (hh - 20);
-  g.strokeStyle = 'rgba(255,255,255,0.06)';
-  for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(0, (hh / 4) * i); g.lineTo(w, (hh / 4) * i); g.stroke(); }
-  // 봉 (전 틱 대비)
+  const X = (i: number) => (i / Math.max(1, hist.length - 1)) * (w - 20 * dpr) + 10 * dpr;
+  const Y = (v: number) => hh - 8 * dpr - ((v - min) / (max - min || 1)) * (hh - 16 * dpr);
+  // 격자: 점선
+  g.fillStyle = 'rgba(80,200,110,0.25)';
+  for (let gy = 0; gy < 5; gy++) for (let gx = 0; gx < w; gx += 6 * dpr) g.fillRect(gx, (hh / 4) * gy, dpr, dpr);
+  // 막대: 오르면 밝게, 내리면 어둡게 (단색 인광 화면)
   for (let i = 1; i < hist.length; i++) {
     const up = hist[i] >= hist[i - 1];
-    g.fillStyle = up ? '#ff5a5a' : '#5a9aff';
+    g.fillStyle = up ? 'rgba(160,255,170,0.85)' : 'rgba(50,140,70,0.8)';
     const x = X(i), y0 = Y(hist[i - 1]), y1 = Y(hist[i]);
-    g.fillRect(x - 3, Math.min(y0, y1), 6, Math.max(2, Math.abs(y1 - y0)));
+    g.fillRect(Math.round(x - 3 * dpr), Math.round(Math.min(y0, y1)), 6 * dpr, Math.max(2 * dpr, Math.abs(y1 - y0)));
   }
-  g.strokeStyle = color;
-  g.lineWidth = 2 * devicePixelRatio;
+  // 계단식 선 + 번짐
+  g.strokeStyle = '#9dffad';
+  g.shadowColor = '#3f8';
+  g.shadowBlur = 8 * dpr;
+  g.lineWidth = 2 * dpr;
   g.beginPath();
-  hist.forEach((v, i) => (i ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v))));
+  let lastY = 0;
+  hist.forEach((v, i) => { const x = X(i), y = Math.round(Y(v) / (2 * dpr)) * 2 * dpr; if (i) { g.lineTo(x, lastY); g.lineTo(x, y); } else g.moveTo(x, y); lastY = y; });
   g.stroke();
 }
 
 function marketScreen() {
   clear();
   const f = run.flags;
-  const cards = run.market.map((c) => {
+  const codes = ['DK-01', 'GM-09', 'JS-44'];
+  const cards = run.market.map((c, idx) => {
     const cv = h('canvas');
     const held = run.shares[c.id] ?? 0;
     const prev = c.history[c.history.length - 2] ?? c.price;
     const ch = ((c.price - prev) / prev) * 100;
-    const buy1 = button('1주 산다', () => { if (run.buyShare(c.id, 1)) { sfx.coin(1); marketScreen(); } }, 'small red');
-    const buy5 = button('5주', () => { if (run.buyShare(c.id, 5)) { sfx.coin(3); marketScreen(); } }, 'small red');
-    const sell1 = button('1주 판다', () => { if (run.sellShare(c.id, 1)) { sfx.coin(1); marketScreen(); } }, 'small');
-    const sellAll = button('전부', () => { if (run.sellShare(c.id, held)) { sfx.coin(4); marketScreen(); } }, 'small');
+    const buy1 = button('1주 매수', () => { if (run.buyShare(c.id, 1)) { sfx.coin(1); marketScreen(); } }, 'small');
+    const buy5 = button('5주', () => { if (run.buyShare(c.id, 5)) { sfx.coin(3); marketScreen(); } }, 'small');
+    const sell1 = button('1주 매도', () => { if (run.sellShare(c.id, 1)) { sfx.coin(1); marketScreen(); } }, 'small');
+    const sellAll = button('전량', () => { if (run.sellShare(c.id, held)) { sfx.coin(4); marketScreen(); } }, 'small');
     if (run.coins < Math.ceil(c.price)) buy1.setAttribute('disabled', '');
     if (run.coins < Math.ceil(c.price * 5)) buy5.setAttribute('disabled', '');
     if (!held) { sell1.setAttribute('disabled', ''); sellAll.setAttribute('disabled', ''); }
-    const el = h('div', { class: 'stock' },
-      h('h5', { style: `color:${c.color}` }, c.name),
+    const el = h('div', { class: 'stock', 'data-code': codes[idx] ?? c.id },
+      h('h5', null, c.name),
       h('div', { class: 'desc' }, c.desc),
       cv,
-      h('div', { class: 'price' }, h('b', null, c.price.toFixed(1)), h('span', { class: ch > 0 ? 'up' : ch < 0 ? 'down' : 'muted' }, `${ch > 0 ? '▲' : ch < 0 ? '▼' : ''}${Math.abs(ch).toFixed(1)}%`), h('span', null, `보유 ${held}주`)),
-      h('div', { class: 'rumor' }, c.rumor ? `소문: “${c.rumor}”` : '조용하다…'),
-      f.insider ? h('div', { class: 'hint' }, `내부자부: 다음엔 ${insiderHint(c, held, f.pump)}`) : null,
-      h('div', { class: 'row', style: 'margin-top:8px' }, buy1, buy5, sell1, sellAll),
+      h('div', { class: 'price' }, h('b', null, c.price.toFixed(1)), h('span', { class: ch > 0 ? 'up' : ch < 0 ? 'down' : 'muted' }, `${ch > 0 ? '▲' : ch < 0 ? '▼' : '-'}${Math.abs(ch).toFixed(1)}%`), h('span', null, `보유 ${String(held).padStart(2, '0')}주`)),
+      h('div', { class: 'rumor' }, c.rumor ? `> 소문: ${c.rumor}` : '> 수신 없음...'),
+      f.insider ? h('div', { class: 'hint' }, `> 내부자: 다음엔 ${insiderHint(c, held, f.pump)}`) : null,
+      h('div', { class: 'row', style: 'margin-top:8px;justify-content:flex-start;gap:6px' }, buy1, buy5, sell1, sellAll),
     );
-    requestAnimationFrame(() => drawChart(cv, c.history, c.color));
+    requestAnimationFrame(() => drawChart(cv, c.history));
     return el;
   });
-  layer(h('div', { class: 'shop panel' },
-    h('h2', null, '엽전 시장'),
-    h('p', { class: 'muted', style: 'margin:0' }, '주가는 판이 끝날 때마다 움직인다. 소문은 열에 일곱만 맞는다. 사고팔 때 수수료는 없다.'),
-    statusBar(),
-    h('div', { class: 'stocks' }, ...cards),
-    h('div', { class: 'row' }, button('장터로 돌아가기', () => marketplace())),
+  const now = new Date();
+  const clock = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  layer(h('div', { class: 'crt-wrap' },
+    h('div', { class: 'crt' },
+      h('div', { class: 'head' }, h('span', null, '저승상회 시세단말 v1.3'), h('span', null, `회선 불안정 · 저승 시각 ${clock}`)),
+      h('h2', null, '엽전 시장'),
+      h('p', { class: 'muted', style: 'margin:0 0 10px;font-size:12px' }, '> 시세는 판이 끝날 때마다 바뀐다. 소문은 열에 일곱만 맞는다. 수수료 없음.'),
+      h('div', { class: 'statusbar' },
+        h('span', null, `엽전 ${run.coins}`),
+        h('span', null, `주식 평가액 ${run.portfolioValue()}`),
+        h('span', null, `등불 ${run.lanterns}/${run.maxLanterns}`)),
+      h('div', { class: 'stocks' }, ...cards),
+      h('div', { class: 'row', style: 'justify-content:flex-start' }, button('접속 종료', () => marketplace(), 'small')),
+    ),
+    h('div', { class: 'crt-fx' }, h('div', { class: 'roll' }), h('div', { class: 'blood-glass' })),
+    h('div', { class: 'label' }, '冥 府 電 機  ·  MODEL YG-1983'),
+    h('div', { class: 'led' }),
   ));
 }
 
@@ -572,8 +595,16 @@ function gameOver() {
 }
 
 // ─────────────────────────────── 시작
-await document.fonts.load('400 40px "Nanum Brush Script"', '고스톱');
-await document.fonts.load('700 30px "Nanum Myeongjo"', '光홍단청');
+applySkin();
+document.fonts.add(new FontFace('Galmuri11', `url(${galmuri})`));
+document.fonts.add(new FontFace('Galmuri11', `url(${galmuriBold})`, { weight: '700' }));
+await Promise.all([
+  document.fonts.load('400 40px "East Sea Dokdo"', '고스톱요괴장터'),
+  document.fonts.load('400 30px "Dokdo"', '새로시작'),
+  document.fonts.load('400 20px "Song Myung"', '요괴와 화투'),
+  document.fonts.load('700 30px "Nanum Myeongjo"', '光홍단청'),
+  document.fonts.load('400 13px "Galmuri11"', '엽전시장'),
+]).catch(() => {});
 document.getElementById('boot')!.style.opacity = '0';
 setTimeout(() => document.getElementById('boot')?.remove(), 900);
 clearTip();

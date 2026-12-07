@@ -19,9 +19,12 @@
   "homepage": "https://github.com/seyunjung010204-gif/gostop-roguelike#readme",
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
+    "@fontsource/dokdo": "^5.3.1",
     "@fontsource/east-sea-dokdo": "^5.3.1",
     "@fontsource/nanum-brush-script": "^5.3.1",
     "@fontsource/nanum-myeongjo": "^5.3.1",
+    "@fontsource/song-myung": "^5.3.2",
+    "galmuri": "^2.40.3",
     "three": "^0.187.0"
   },
   "devDependencies": {

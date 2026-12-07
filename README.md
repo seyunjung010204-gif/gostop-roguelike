@@ -36,4 +36,6 @@ npm run build     # dist/
 - 화투 48장, 요괴 9종, 부적 그림: 모두 코드(Canvas 2D)로 그림. 외부 이미지 없음.
 - 소리: 모두 Web Audio로 합성. 외부 음원 없음.
 - 3D: [three.js](https://threejs.org) (MIT), 물리: [Rapier](https://rapier.rs) (Apache-2.0)
-- 글꼴: 나눔명조, 나눔손글씨 붓 — SIL Open Font License 1.1, [Fontsource](https://fontsource.org) 배포본
+- 글꼴: 동해 독도, 독도, 송명, 나눔명조, 나눔손글씨 붓 — SIL Open Font License 1.1, [Fontsource](https://fontsource.org) 배포본
+- 단말기 글꼴: [갈무리11](https://github.com/quiple/galmuri) (SIL OFL 1.1)
+- 화면 질감(그을린 한지, 붓 자국, 녹슨 쇠, 핏자국): 모두 코드로 생성

@@ -28,9 +28,21 @@ const RUMORS_DOWN = [
   '저승사자가 {n}를 조사한대',
 ];
 
+// 장이 열리기 전의 지난 시세 (차트가 비어 보이지 않게). 시드와 무관한 고정 모양.
+function pastPrices(price: number, drift: number, vol: number): number[] {
+  const out = [price];
+  let p = price;
+  for (let i = 1; i < 16; i++) {
+    const wob = Math.sin(i * 2.3 + price * 1.7) * 0.6 + Math.sin(i * 5.1 + vol * 40) * 0.4;
+    p = Math.max(1, p / (1 + drift + wob * vol * 0.7));
+    out.unshift(+p.toFixed(1));
+  }
+  return out;
+}
+
 export function newMarket(): Company[] {
   const mk = (id: string, name: string, desc: string, color: string, price: number, drift: number, vol: number): Company =>
-    ({ id, name, desc, color, price, history: [price], drift, vol, nextNews: 0, rumor: '', rumorTrue: true });
+    ({ id, name, desc, color, price, history: pastPrices(price, drift, vol), drift, vol, nextNews: 0, rumor: '', rumorTrue: true });
   return [
     mk('bangmang', '도깨비 방망이 공방', '꾸준히 오르는 편. 크게 흔들리지 않는다.', '#d9a441', 10, 0.03, 0.08),
     mk('gumiho', '구미호 상회', '오를 땐 폭등, 떨어질 땐 폭락.', '#e05a7a', 8, 0.01, 0.28),
