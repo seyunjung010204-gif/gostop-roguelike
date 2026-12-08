@@ -1,6 +1,7 @@
 // 도깨비 뽑기: Rapier 물리로 굴러다니는 인형들 + 집게
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Stage } from './stage';
 import type { Prize } from '../core/run';
 import { CONSUMABLES } from '../core/run';
@@ -38,6 +39,8 @@ export class ClawMachine {
   private open = 1;
   private tex = new THREE.TextureLoader();
   private neon: THREE.PointLight[] = [];
+  private flat: THREE.Object3D[] = [];
+  private cabMat: THREE.MeshBasicMaterial | null = null;
   private lastPrizes: Prize[] | null = null;
 
   get busy() { return this.state !== 'idle'; }
@@ -46,21 +49,22 @@ export class ClawMachine {
   constructor(private stage: Stage) {
     this.composer = stage.makeComposer(this.scene, this.camera, 1.1);
     const s = this.scene;
-    s.background = new THREE.Color('#040205');
-    s.fog = new THREE.FogExp2('#060208', 0.08);
+    s.background = new THREE.Color('#030202');
+    s.fog = new THREE.FogExp2('#040202', 0.06);
     this.camera.position.set(0, 2.6, 5.4);
     this.camera.lookAt(0, 1.1, 0);
 
-    s.add(new THREE.AmbientLight('#402040', 0.6));
-    const key = new THREE.SpotLight('#ffe0c0', 40, 12, 0.6, 0.5);
+    s.add(new THREE.AmbientLight('#3a2418', 0.7));
+    const key = new THREE.SpotLight('#ffc89a', 26, 12, 0.6, 0.6);
     key.position.set(0, 5, 2);
     key.target.position.set(0, 0, 0);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
     s.add(key, key.target);
-    for (const [c, x] of [['#ff3a8a', -BX], ['#3affc0', BX]] as const) {
-      const l = new THREE.PointLight(c, 8, 5);
-      l.position.set(x * 0.9, TOP - 0.2, 0.6);
+    // 안쪽 위 등롱 두 개 (블렌더 장면의 등롱 자리와 같다)
+    for (const x of [-1.15, 1.15]) {
+      const l = new THREE.PointLight('#ff6a2a', 6, 4.5);
+      l.position.set(x, TOP - 0.55, -0.75);
       s.add(l);
       this.neon.push(l);
     }
@@ -71,27 +75,32 @@ export class ClawMachine {
     floor.position.y = -0.1;
     floor.receiveShadow = true;
     s.add(floor);
+    this.flat.push(floor);
     const back = new THREE.Mesh(new THREE.BoxGeometry(BX * 2 + 0.3, TOP + 0.4, 0.1), dark);
     back.position.set(0, TOP / 2, -BZ - 0.1);
     s.add(back);
+    this.flat.push(back);
     for (const x of [-BX - 0.1, BX + 0.1]) {
       const side = new THREE.Mesh(new THREE.BoxGeometry(0.1, TOP + 0.4, BZ * 2 + 0.3), dark);
       side.position.set(x, TOP / 2, 0);
       s.add(side);
+      this.flat.push(side);
     }
     const roof = new THREE.Mesh(new THREE.BoxGeometry(BX * 2 + 0.5, 0.3, BZ * 2 + 0.5), dark);
     roof.position.y = TOP + 0.25;
     s.add(roof);
+    this.flat.push(roof);
     // 간판
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.5), new THREE.MeshBasicMaterial({ map: signTexture(), transparent: true, toneMapped: false }));
-    sign.position.set(0, TOP + 0.65, BZ + 0.2);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 0.52), new THREE.MeshBasicMaterial({ map: signTexture(), transparent: true, toneMapped: false }));
+    sign.position.set(0, TOP + 0.66, BZ + 0.17);
     s.add(sign);
     // 네온 테두리
-    const neonMat = new THREE.MeshBasicMaterial({ color: '#ff4aa0', toneMapped: false });
+    const neonMat = new THREE.MeshBasicMaterial({ color: '#6a1a10' });
     for (const [w, hgt, x, y] of [[BX * 2 + 0.4, 0.03, 0, TOP + 0.1], [BX * 2 + 0.4, 0.03, 0, 0.02], [0.03, TOP, -BX - 0.18, TOP / 2], [0.03, TOP, BX + 0.18, TOP / 2]]) {
       const n = new THREE.Mesh(new THREE.BoxGeometry(w, hgt, 0.03), neonMat);
       n.position.set(x, y, BZ + 0.16);
       s.add(n);
+      this.flat.push(n);
     }
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(BX * 2 + 0.2, TOP), new THREE.MeshPhysicalMaterial({ color: '#a0c0ff', transparent: true, opacity: 0.06, roughness: 0.05, metalness: 0 }));
     glass.position.set(0, TOP / 2, BZ + 0.15);
@@ -107,9 +116,11 @@ export class ClawMachine {
     hole.rotation.x = -Math.PI / 2;
     hole.position.set((CHUTE.x0 + CHUTE.x1) / 2, 0.005, (CHUTE.z0 + CHUTE.z1) / 2);
     s.add(p1, p2, hole);
+    this.flat.push(p1, p2, hole);
+    this.loadCabinet();
 
     // 집게
-    const metal = new THREE.MeshStandardMaterial({ color: '#c8b890', metalness: 0.9, roughness: 0.3 });
+    const metal = new THREE.MeshStandardMaterial({ color: '#9a7440', metalness: 0.85, roughness: 0.42 });
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.18, 16), metal);
     this.claw.add(hub);
     for (let i = 0; i < 3; i++) {
@@ -126,6 +137,31 @@ export class ClawMachine {
     this.cable = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 6), metal);
     s.add(this.claw, this.cable);
     this.claw.position.copy(HOME);
+  }
+
+  // 블렌더에서 빛을 구운 장(欌): 실패하면 단순한 상자 그대로
+  private loadCabinet() {
+    const base = import.meta.env.BASE_URL;
+    const tex = new THREE.TextureLoader().load(`${base}claw/claw.webp`);
+    tex.flipY = false;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    new GLTFLoader().load(`${base}claw/claw.glb`, (g) => {
+      const mat = (this.cabMat = new THREE.MeshBasicMaterial({ map: tex }));
+      g.scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        if (m.geometry.attributes.uv1) m.geometry.setAttribute('uv', m.geometry.attributes.uv1); // 구운 UV는 두 번째 세트
+        m.material = mat;
+      });
+      for (const o of this.flat) this.scene.remove(o);
+      this.scene.add(g.scene);
+      // 인형 그림자를 받는 투명 바닥
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(BX * 2, BZ * 2), new THREE.ShadowMaterial({ opacity: 0.55 }));
+      sh.rotation.x = -Math.PI / 2;
+      sh.position.y = 0.012;
+      sh.receiveShadow = true;
+      this.scene.add(sh);
+    }, undefined, () => {});
   }
 
   async enter(prizes: Prize[], grip: number) {
@@ -191,7 +227,7 @@ export class ClawMachine {
     const g = new THREE.Group();
     const col = p.kind === 'talisman' ? talisman(p.id).color : p.kind === 'consumable' ? CONSUMABLES[p.id].color : p.kind === 'coins' ? '#d9a441' : '#5a5560';
     // 도깨비 머리 모양 인형: 몸통 + 뿔 + 눈
-    const body = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 18), new THREE.MeshStandardMaterial({ color: col, roughness: 0.85, emissive: new THREE.Color(col).multiplyScalar(0.08) }));
+    const body = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 18), new THREE.MeshStandardMaterial({ color: new THREE.Color(col).lerp(new THREE.Color('#6a5434'), 0.35), roughness: 1, emissive: new THREE.Color(col).multiplyScalar(0.05) }));
     body.castShadow = body.receiveShadow = true;
     g.add(body);
     const horn = new THREE.MeshStandardMaterial({ color: '#e8dcc0', roughness: 0.5 });
@@ -206,6 +242,16 @@ export class ClawMachine {
       const e = new THREE.Mesh(new THREE.SphereGeometry(r * 0.12, 8, 8), eyeMat);
       e.position.set(sx * r * 0.35, r * 0.25, r * 0.9);
       g.add(e);
+    }
+    // 꿰맨 입: 검은 실 땀
+    const thread = new THREE.MeshBasicMaterial({ color: '#120806' });
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(r * 0.9, r * 0.05, r * 0.05), thread);
+    mouth.position.set(0, -r * 0.05, r * 0.97);
+    g.add(mouth);
+    for (let k = -2; k <= 2; k++) {
+      const st = new THREE.Mesh(new THREE.BoxGeometry(r * 0.04, r * 0.22, r * 0.04), thread);
+      st.position.set(k * r * 0.18, -r * 0.05, r * 0.98 - Math.abs(k) * r * 0.03);
+      g.add(st);
     }
     // 이름표 부적
     const label = p.kind === 'talisman' ? talisman(p.id) : p.kind === 'consumable' ? CONSUMABLES[p.id] : null;
@@ -242,7 +288,9 @@ export class ClawMachine {
     dt = Math.min(dt, 1 / 30);
     const w = this.world;
     const c = this.claw.position;
-    for (const [i, l] of this.neon.entries()) l.intensity = 7 + Math.sin(_t * 3 + i * 2) * 2;
+    const fl = 0.85 + Math.sin(_t * 7.3) * 0.06 + Math.sin(_t * 13.1 + 1) * 0.05;
+    for (const [i, l] of this.neon.entries()) l.intensity = 6 * (fl + Math.sin(_t * 5 + i * 2) * 0.05);
+    if (this.cabMat) this.cabMat.color.setScalar(3.0 + (fl - 0.85) * 2.6);
     if (this.state === 'armed') {
       const sp = 1.3 * dt;
       for (const k of this.dirs) { const [dx, dz] = k.split(',').map(Number); c.x += dx * sp; c.z += dz * sp; }
@@ -364,14 +412,14 @@ function signTexture() {
   const cv = document.createElement('canvas');
   cv.width = 1024; cv.height = 212;
   const g = cv.getContext('2d')!;
-  g.fillStyle = 'rgba(20,4,14,0.9)';
-  g.fillRect(0, 0, cv.width, cv.height);
+
   g.font = '400 150px "Nanum Brush Script", serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.shadowColor = '#ff4aa0';
-  g.shadowBlur = 30;
-  g.fillStyle = '#ffd0ea';
+  g.shadowColor = 'rgba(0,0,0,0.9)';
+  g.shadowBlur = 6;
+  g.shadowOffsetY = 4;
+  g.fillStyle = '#b8862e';
   g.fillText('도깨비 뽑기', 512, 112);
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
