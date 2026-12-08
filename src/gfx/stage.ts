@@ -1,5 +1,6 @@
 // 3D 무대: 어두운 방, 담요 깔린 상, 촛불, 요괴. 후처리로 빛 번짐·비네트·필름 노이즈.
 import * as THREE from 'three';
+import { sfx } from '../audio';
 import { playCutscene } from './cutscene';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -218,6 +219,10 @@ export class Stage {
   // 블렌더로 짓고 빛을 구운 방 (창호지 문, 금줄, 핏자국, 바닥 초). 조명 계산 없이 구운 색을 그대로 쓴다
   private roomMat: THREE.MeshBasicMaterial | null = null;
   private roomFlames: THREE.Sprite[] = [];
+  // 이무기가 뜯어낸 뒷벽 구멍 (셰이더로 벽을 도려낸다)
+  private hole = { center: { value: new THREE.Vector2(0.4, 3.4) }, r: { value: 0 } };
+  private debris: { m: THREE.Mesh; v: THREE.Vector3; w: THREE.Vector3; life: number }[] = [];
+  private night: THREE.Mesh | null = null;
   private async loadRoom(door: THREE.Mesh, floor: THREE.Mesh) {
     const base = import.meta.env.BASE_URL;
     try {
@@ -229,6 +234,22 @@ export class Stage {
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 4;
       const mat = new THREE.MeshBasicMaterial({ map: tex });
+      const hole = this.hole;
+      mat.onBeforeCompile = (sh) => {
+        sh.uniforms.uHoleC = hole.center;
+        sh.uniforms.uHoleR = hole.r;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>', '#include <project_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vWP; uniform vec2 uHoleC; uniform float uHoleR;`).replace('void main() {', `void main() {
+  float tear = 1.0;
+  if (uHoleR > 0.0 && vWP.z < -8.2 && vWP.z > -9.8 && vWP.y > -0.9) {
+    vec2 d = (vWP.xy - uHoleC) * vec2(0.62, 1.0); float a = atan(d.y, d.x);
+    float r = uHoleR * (0.82 + 0.16 * sin(a * 5.0 + 1.0) + 0.09 * sin(a * 13.0 + 2.0) + 0.05 * sin(a * 31.0));
+    float L = length(d);
+    if (L < r) discard;
+    tear = mix(0.25, 1.0, smoothstep(r, r * 1.18, L)); // 찢긴 가장자리는 검게 그을림
+  }`).replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb *= tear;');
+      };
       this.roomMat = mat;
       gltf.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = mat; });
       this.scene.add(gltf.scene);
@@ -253,9 +274,65 @@ export class Stage {
     if (!y) return;
     this.rig = buildModelYokai(y);
     this.yokaiGroup.add(this.rig.group);
+    this.hole.r.value = 0;
+    if (this.night) this.night.visible = false;
+    if (y.shape === 'serpent') { this.wallBreak(); return; }
     // 등장: 어둠 속에서 천천히 몸을 일으킨다
     this.yokaiGroup.position.y = YOKAI_Y - 2.6;
     tween(2200, (k) => { this.yokaiGroup.position.y = YOKAI_Y - 2.6 + k * 2.6; }, ease.outCubic);
+  }
+
+  // 이무기 등장: 벽 너머에서 몇 번 들이받다가 창호지와 문살을 뜯고 들어온다
+  private async wallBreak() {
+    const g = this.yokaiGroup, rig = this.rig;
+    const z0 = -3.9;
+    g.position.z = -13;
+    if (!this.night) {
+      // 벽 너머: 번개가 비추는 먹구름 밤하늘
+      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
+      const c = cv.getContext('2d')!;
+      const gr = c.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, '#05070e'); gr.addColorStop(0.7, '#0c0e18'); gr.addColorStop(1, '#020203');
+      c.fillStyle = gr; c.fillRect(0, 0, 256, 128);
+      for (let i = 0; i < 90; i++) { c.fillStyle = `rgba(${20 + Math.random() * 30},${22 + Math.random() * 30},${40 + Math.random() * 40},0.25)`; c.beginPath(); c.ellipse(Math.random() * 256, Math.random() * 80, 10 + Math.random() * 40, 4 + Math.random() * 10, 0, 0, 7); c.fill(); }
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+      this.night = new THREE.Mesh(new THREE.PlaneGeometry(40, 20), new THREE.MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.6, roughness: 1, fog: false }));
+      this.night.position.set(0, 4, -18);
+      this.scene.add(this.night);
+    }
+    this.night.visible = true;
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    for (let i = 0; i < 3; i++) {
+      await sleep(i ? 650 : 400);
+      if (this.rig !== rig) return;
+      sfx.hit(true); this.shakeCam(0.35 + i * 0.15);
+    }
+    await sleep(500);
+    if (this.rig !== rig) return;
+    // 뜯겨 나간다
+    sfx.crack(); sfx.hit(true); sfx.drum();
+    this.flash('#ffffff', 0.8); this.shakeCam(1.1);
+    tween(380, (k) => { this.hole.r.value = 4.2 * k; }, ease.outCubic);
+    this.spawnDebris();
+    await tween(1500, (k) => { g.position.z = -13 + (z0 + 13) * k; }, ease.outCubic);
+    if (this.rig !== rig) return;
+    sfx.lose(); this.shakeCam(0.5);
+  }
+
+  private spawnDebris() {
+    const paper = new THREE.MeshStandardMaterial({ color: '#8c7a58', roughness: 1, side: THREE.DoubleSide });
+    const wood = new THREE.MeshStandardMaterial({ color: '#2a1a10', roughness: 0.9 });
+    for (let i = 0; i < 46; i++) {
+      const isWood = i % 3 === 0;
+      const geo = isWood ? new THREE.BoxGeometry(0.06, 0.6 + Math.random() * 0.9, 0.06) : new THREE.PlaneGeometry(0.25 + Math.random() * 0.5, 0.2 + Math.random() * 0.45);
+      const m = new THREE.Mesh(geo, isWood ? wood : paper);
+      const a = Math.random() * Math.PI * 2, r = Math.random() * 4;
+      m.position.set(this.hole.center.value.x + Math.cos(a) * r, this.hole.center.value.y + Math.sin(a) * r, -8.8);
+      m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+      const v = new THREE.Vector3(Math.cos(a) * (1 + Math.random() * 3), Math.sin(a) * 2 + 1 + Math.random() * 3, 5 + Math.random() * 9);
+      const w = new THREE.Vector3(Math.random() * 8 - 4, Math.random() * 8 - 4, Math.random() * 8 - 4);
+      this.scene.add(m);
+      this.debris.push({ m, v, w, life: 3 + Math.random() * 1.5 });
+    }
   }
 
   private setGlow(color: string, amt: number) {
@@ -439,6 +516,14 @@ export class Stage {
     this.candle.intensity = 60 * f;
     this.flame.scale.set(0.34 + Math.sin(t * 13) * 0.02, 0.68 * f + 0.05, 1);
     if (this.roomMat) this.roomMat.color.setScalar(1.35 + (f - 0.85) * 1.2);
+    for (const d of this.debris) {
+      d.v.y -= 9.8 * dt; d.life -= dt;
+      d.m.position.addScaledVector(d.v, dt);
+      if (d.m.position.y < -1.2) { d.m.position.y = -1.2; d.v.set(d.v.x * 0.3, 0, d.v.z * 0.3); d.w.multiplyScalar(0.3); }
+      d.m.rotation.x += d.w.x * dt; d.m.rotation.y += d.w.y * dt; d.m.rotation.z += d.w.z * dt;
+      if (d.life <= 0) { this.scene.remove(d.m); d.m.geometry.dispose(); }
+    }
+    this.debris = this.debris.filter((d) => d.life > 0);
     this.roomFlames.forEach((fl, i) => { const k = i === 2 ? 0.7 : 1; fl.scale.set(0.2 * k, (0.36 + Math.sin(t * 11 + i * 2) * 0.04 + Math.random() * 0.03) * k, 1); });
     // 불티
     const p = this.embers.geometry.attributes.position as THREE.BufferAttribute;

@@ -31,8 +31,8 @@ export const MODEL_CFG: Record<Yokai['shape'], Cfg> = {
   beast: { file: 'beast', h: 4.8, pos: [0, -3.1, -0.3], waist: 0.5, neck: 0.8, lean: 0.4, headTurn: 0.9 },
   fox: { file: 'fox', h: 5.0, pos: [0, -3.1, 0.1], waist: 0.5, neck: 0.8, lean: 0.12, headTurn: 0.8, tint: '#a8a0a0', extras: foxLight },
   water: { file: 'water', h: 4.3, pos: [0, -3.1, 0.2], waist: 0.48, neck: 0.8, lean: 0.45, headTurn: 0.9, tint: '#e8f0f0' },
-  horned: { file: 'horned', h: 2.6, pos: [0, -0.9, 0.2], waist: -1, neck: 0.5, lean: 0.1, headTurn: 0.8, tint: '#b8a898', extras: hornedFire },
-  serpent: { file: 'serpent', h: 3.4, pos: [0, -1.2, 0.3], waist: -1, neck: 0.3, lean: 0.05, headTurn: 0.7, tint: '#d8e4c0', extras: serpentBody },
+  horned: { file: 'horned', h: 2.0, pos: [0, -0.5, -0.6], waist: -1, neck: 0.5, lean: 0.1, headTurn: 0.8, tint: '#b8a898', extras: hornedFire },
+  serpent: { file: 'serpent', h: 4.4, pos: [0, -1.8, -1.4], waist: -1, neck: 0.3, lean: 0.05, headTurn: 0.7, tint: '#7a8a68', dark: 0.55, extras: serpentBody },
 };
 
 let loader: GLTFLoader | null = null;
@@ -364,8 +364,29 @@ export function foxBody(r: ExtraCtx) {
 function serpentBody(r: ExtraCtx) {
   const [x, y, z] = r.cfg.pos;
   const mat = skinMaterial({ seed: 113, base: '#3a4a2c', dark: '#070c05', scales: true, wet: 0.2, rough: 0.6, bump: 0.9, repeat: [6, 1] });
-  const coil = new THREE.Mesh(taperTube([V(x, y + 1.2, z - 0.6), V(x, y + 0.4, z - 1.4), V(x + 2.0, y - 0.4, z - 1.8), V(x + 2.8, y + 1.0, z - 2.6), V(x, y + 2.2, z - 3.2), V(x - 2.8, y + 0.8, z - 2.6), V(x - 2.4, y - 0.8, z - 1.4), V(x, y - 1.2, z - 1.0), V(x + 1.6, y - 1.6, z - 0.6)], (t) => 0.75 * (1 - t * 0.6), 160, 20), mat);
+  const coil = new THREE.Mesh(taperTube([V(x, y + 1.2, z - 0.6), V(x, y + 0.4, z - 1.4), V(x + 2.0, y - 0.4, z - 1.8), V(x + 2.8, y + 1.0, z - 2.6), V(x, y + 2.2, z - 3.2), V(x - 2.8, y + 0.8, z - 2.6), V(x - 2.4, y - 0.8, z - 1.4), V(x, y - 1.2, z - 1.0), V(x + 1.6, y - 1.6, z - 0.6)], (t) => 1.05 * (1 - t * 0.55), 160, 22), mat);
   coil.castShadow = true;
   r.group.add(coil);
   r.tick.push((t) => { coil.rotation.y = Math.sin(t * 0.2) * 0.05; coil.position.y = Math.sin(t * 0.6) * 0.06; });
+  // 최종 보스다운 기척: 아래에서 올라오는 핏빛, 등 뒤에서 치는 번개, 흩날리는 불티
+  const h = r.cfg.h;
+  const under = new THREE.PointLight('#ff1a08', 26, 8, 1.4);
+  under.position.set(x, y + h * 0.45, z + 1.8);
+  const rim = new THREE.SpotLight('#ff3010', 40, 14, 0.7, 0.8, 1.2);
+  rim.position.set(x, y + h * 1.4, z - 3.5);
+  rim.target.position.set(x, y + h * 0.6, z);
+  const bolt = new THREE.PointLight('#b8c8ff', 0, 13, 1.2);
+  bolt.position.set(x + 1.5, y + h * 1.2, z - 9);
+  r.group.add(under, rim, rim.target, bolt);
+  let next = 4, flash = 0;
+  r.tick.push((t, dt) => {
+    under.intensity = 22 + Math.sin(t * 1.3) * 8 + Math.sin(t * 7.1) * 2;
+    if (t > next) { flash = 1; next = t + 5 + Math.random() * 7; }
+    flash = Math.max(0, flash - dt * 2.2);
+    // 두 번 갈라지는 번쩍임
+    const f = flash > 0.55 ? 1 : flash > 0.35 ? 0.15 : flash;
+    bolt.intensity = f * 260;
+  });
+  const sparks = new Particles({ max: 220, color: '#ff4a14', size: 0.1, additive: true, rate: 26, life: 3.2, spawn: (p, v) => { p.set(x + (Math.random() - 0.5) * 5, y + Math.random() * h * 0.4, z + 0.5 + Math.random()); v.set((Math.random() - 0.5) * 0.2, 0.35 + Math.random() * 0.5, 0.1); } });
+  r.parts.push(sparks);
 }
