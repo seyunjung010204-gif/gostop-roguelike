@@ -209,7 +209,7 @@ export class ClawMachine {
     }
     // 이름표 부적
     const label = p.kind === 'talisman' ? talisman(p.id) : p.kind === 'consumable' ? CONSUMABLES[p.id] : null;
-    const url = label ? talismanImage((label as any).glyph, label.color, label.name) : p.kind === 'coins' ? talismanImage('錢', '#d9a441', `엽전 ${p.amount}`) : talismanImage('鬼', '#5a5560', '꽝');
+    const url = label ? talismanImage((label as any).glyph, label.color, label.name) : p.kind === 'coins' ? talismanImage('돈', '#d9a441', `엽전 ${p.amount}`) : talismanImage('꽝', '#5a5560', '꽝');
     const tag = new THREE.Mesh(new THREE.PlaneGeometry(r * 0.75, r * 1.2), new THREE.MeshStandardMaterial({ map: this.tex.load(url), transparent: true, side: THREE.DoubleSide, roughness: 0.9 }));
     tag.position.set(0, -r * 0.2, r * 1.0);
     g.add(tag);

@@ -167,6 +167,9 @@ export class Stage {
     for (const e of this.yokaiEyes) this.yokaiGroup.remove(e);
     this.yokaiEyes = [];
     this.yokaiMesh = null;
+    this.yokaiGroup.scale.setScalar(1);
+    this.yokaiGroup.rotation.set(0, 0, 0);
+    this.yokaiGroup.position.set(0, YOKAI_Y, -3.9);
     if (!y) return;
     const cv = document.createElement('canvas');
     cv.width = YW; cv.height = YH;
@@ -219,6 +222,69 @@ export class Stage {
       if (m) { m.opacity = 1 - k; m.emissiveIntensity = 1.5 * (1 - k); m.emissive.set('#ffffff'); }
       for (const e of this.yokaiEyes) (e.material as THREE.SpriteMaterial).opacity = 1 - k;
     }, ease.inOutCubic);
+  }
+
+  // 처형 동작: 요괴마다 다르게 다가와 덮친다
+  async execute(kind: string) {
+    const g = this.yokaiGroup;
+    const m = this.yokaiMesh?.material as THREE.MeshStandardMaterial | undefined;
+    const p0 = g.position.clone();
+    const lunge = (ms: number, to: [number, number, number], scale: number, e = ease.inCubic) => {
+      const from = g.position.clone(), s0 = g.scale.x;
+      return tween(ms, (k) => { g.position.set(from.x + (to[0] - from.x) * k, from.y + (to[1] - from.y) * k, from.z + (to[2] - from.z) * k); g.scale.setScalar(s0 + (scale - s0) * k); }, e);
+    };
+    const glow = (color: string, ms: number, amt = 1.4) => m && tween(ms, (k) => { m.emissive.set(color); m.emissiveIntensity = Math.sin(k * Math.PI) * amt; });
+    switch (kind) {
+      case 'burn':
+      case 'breath':
+        glow(kind === 'burn' ? '#3fa0ff' : '#ff7a20', 2600, 2);
+        for (let i = 0; i < 5; i++) { this.flash(kind === 'burn' ? '#2a6aff' : '#ff6a10', 0.5); this.shakeCam(0.15); await new Promise((r) => setTimeout(r, 320)); }
+        await lunge(500, [0, 5.4, 3.2], 1.8);
+        break;
+      case 'dark':
+        await lunge(2600, [0, 3.2, -1.5], 2.6, ease.inOutCubic);
+        for (const e of this.yokaiEyes) e.scale.multiplyScalar(1.6);
+        await lunge(400, [0, 5.6, 3.6], 3.4);
+        break;
+      case 'crush':
+        await lunge(700, [0, 9, -2.5], 1.3, ease.outCubic);
+        await new Promise((r) => setTimeout(r, 500));
+        await lunge(180, [0, 4.6, 2.6], 2.2, ease.inCubic);
+        this.shakeCam(0.9);
+        this.flash('#ff0000', 0.9);
+        break;
+      case 'loom': {
+        const s0 = g.scale.y;
+        await tween(2200, (k) => { g.scale.y = s0 * (1 + k * 1.8); g.position.y = p0.y + k * 3.2; }, ease.inOutCubic);
+        await new Promise((r) => setTimeout(r, 400));
+        await lunge(260, [0, 5.4, 3.4], 2.4);
+        this.shakeCam(0.6);
+        break;
+      }
+      case 'pounce':
+        await this.yokaiLaugh();
+        await lunge(140, [0, 5.4, 3.8], 2.4);
+        this.shakeCam(0.7);
+        this.flash('#ffffff', 0.7);
+        break;
+      case 'tails':
+        glow('#ff3a7a', 2000, 1.2);
+        await tween(1800, (k) => { g.rotation.z = Math.sin(k * 14) * 0.08 * k; g.scale.setScalar(1 + k * 0.4); });
+        await lunge(300, [0, 5.2, 3.4], 2.4);
+        this.flash('#ff0030', 0.8);
+        break;
+      case 'drown':
+        await lunge(2400, [0, 2.2, 1.4], 1.7, ease.inOutCubic);
+        await lunge(300, [0, 5.2, 3.6], 2.6);
+        break;
+      case 'swallow':
+      default:
+        await tween(900, (k) => { g.position.y = p0.y - Math.sin(k * Math.PI) * 0.8; }, ease.inOutCubic);
+        await lunge(240, [0, 5.0, 4.2], 3.6);
+        this.shakeCam(0.8);
+        break;
+    }
+    this.flash('#000000', 1);
   }
 
   shakeCam(a: number) { this.shake = Math.max(this.shake, a); }

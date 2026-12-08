@@ -29,6 +29,8 @@ export class TableView {
   hiddenField: number[] = [];
   hiddenHand: number[] = [];
   revealYokaiHand = false;
+  revealSet = new Set<number>(); // 요괴 손패 중 보이는 패 (귀안·거울)
+  peekTop = false; // 뒷패 맨 윗장 보기 (저승안)
   speed = 1;
 
   constructor(private stage: Stage) {
@@ -134,9 +136,9 @@ export class TableView {
   targetPoses(): Map<number, Pose> {
     const m = this.match!;
     const out = new Map<number, Pose>();
-    m.pile.forEach((id, i) => out.set(id, this.pilePose(m.pile.length - 1 - i)));
+    m.pile.forEach((id, i) => { const ps = this.pilePose(m.pile.length - 1 - i); if (i === 0 && this.peekTop) { ps.rz = 0; ps.faceUp = true; ps.y += 0.02; ps.x += 0.25; } out.set(id, ps); });
     for (const p of [0, 1] as P[]) {
-      m.hands[p].forEach((id, i) => out.set(id, this.handPose(p, i, m.hands[p].length)));
+      m.hands[p].forEach((id, i) => { const ps = this.handPose(p, i, m.hands[p].length); if (p === 1 && this.revealSet.has(id)) { ps.rz = 0; ps.faceUp = true; } out.set(id, ps); });
       const groups: Record<string, number[]> = { gwang: [], yeol: [], tti: [], pi: [] };
       for (const id of m.captured[p]) groups[card(id).kind].push(id);
       (['gwang', 'yeol', 'tti', 'pi'] as const).forEach((k, ki) => groups[k].forEach((id, i) => out.set(id, this.capturedPose(p, ki, i))));

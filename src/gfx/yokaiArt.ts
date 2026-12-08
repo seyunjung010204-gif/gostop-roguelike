@@ -747,3 +747,6 @@ export function drawEye(g: G, x: number, y: number, r: number, color: string) {
   g.fillRect(x - r * 2.2, y - r * 2.2, r * 4.4, r * 4.4);
   g.restore();
 }
+
+// 엔딩 그림 등 다른 곳에서도 같은 붓을 쓴다
+export const ink = { seed, rr: (a: number, b: number) => rr(a, b), rand: () => R(), brush, wash, outline, blood, blob, smooth, lumpy, hair, hand, eyeball, crack, bez, INK };

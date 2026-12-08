@@ -521,7 +521,7 @@ function sakeCup(g: G) {
   g.font = 'bold 54px serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText('壽', 0, 40);
+  g.fillText('수', 0, 40);
   g.restore();
 }
 
@@ -616,9 +616,9 @@ function drum(g: G) {
     g.beginPath(); g.ellipse(0, 0, 70, 70, 0, 0, Math.PI * 2); g.fill();
   });
   g.fillStyle = C.gold;
-  g.font = 'bold 60px serif';
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('雷', 0, 4);
+  g.font = 'bold 40px "Nanum Myeongjo", serif';
+  g.fillText('천둥', 0, 4);
   g.restore();
 }
 
@@ -629,7 +629,7 @@ function gwangMark(g: G) {
   g.font = 'bold 54px "Nanum Myeongjo", serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText('光', 80, 94);
+  g.fillText('광', 80, 94);
 }
 
 function ribbon(g: G, color: string, label: string | null) {
@@ -655,12 +655,12 @@ function ribbon(g: G, color: string, label: string | null) {
 }
 
 function monthTag(g: G, c: Card) {
-  const HAN = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
+  const HAN = ['', '1월', '2월', '3월', '4월', '5월', '6월', '7월', '8월', '9월', '10월', '11월', '12월'];
   g.fillStyle = 'rgba(0,0,0,0.55)';
   roundRect(g, CW - 92, 34, 58, 46, 10);
   g.fill();
   g.fillStyle = C.gold2;
-  g.font = `bold ${c.month >= 11 ? 24 : 30}px "Nanum Myeongjo", serif`;
+  g.font = `bold ${c.month >= 10 ? 20 : 26}px "Nanum Myeongjo", serif`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(HAN[c.month], CW - 63, 58);
@@ -811,7 +811,7 @@ export function drawBack(g: G) {
   g.font = 'bold 64px "Nanum Myeongjo", serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText('鬼', CW / 2, CH / 2 + 4);
+  g.fillText('귀', CW / 2, CH / 2 + 4);
   g.restore();
 }
 

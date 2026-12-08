@@ -3,6 +3,7 @@ export type Ease = (t: number) => number;
 export const ease = {
   linear: (t: number) => t,
   outCubic: (t: number) => 1 - (1 - t) ** 3,
+  inCubic: (t: number) => t * t * t,
   inOutCubic: (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2),
   outBack: (t: number) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * (t - 1) ** 3 + c1 * (t - 1) ** 2; },
   outElastic: (t: number) => (t === 0 || t === 1 ? t : 2 ** (-10 * t) * Math.sin((t * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1),
