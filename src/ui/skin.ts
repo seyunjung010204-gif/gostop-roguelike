@@ -254,17 +254,25 @@ function grime() {
 export function applySkin() {
   const root = document.documentElement.style;
   const set = (k: string, url: string) => root.setProperty(k, `url(${url})`);
-  set('--frame', panelFrame());
-  set('--frame-red', panelFrame('#1e0a08'));
   set('--stroke-ink', stroke('#120e0c', '#3a3430'));
   set('--stroke-red', stroke('#8a1610', '#c03020'));
   set('--stroke-ochre', stroke('#b08a3a', '#e0c070'));
   set('--stroke-hp', stroke('#7a0e0a', '#b02018'));
   set('--stamp-blue', stamp('#22365a'));
   set('--stamp-red', stamp('#9a1a12'));
-  set('--blood1', bloodSplat(11));
-  set('--blood2', bloodSplat(29));
-  set('--blood3', bloodSplat(53));
+  // 블렌더로 렌더한 질감 (public/ui)
+  const ui = (n: string) => new URL(`${import.meta.env.BASE_URL}ui/${n}.webp`, document.baseURI).href;
+  set('--frame', ui('frame'));
+  set('--frame-red', ui('frame-red'));
+  set('--btn', ui('btn'));
+  set('--btn-red', ui('btn-red'));
+  set('--btn-gold', ui('btn-gold'));
+  set('--bar', ui('bar'));
+  set('--bar-fill', ui('bar-fill'));
+  set('--scroll', ui('scroll'));
+  set('--blood1', ui('blood1'));
+  set('--blood2', ui('blood2'));
+  set('--blood3', ui('blood3'));
   set('--rust', rustFrame());
   set('--grime', grime());
 }
