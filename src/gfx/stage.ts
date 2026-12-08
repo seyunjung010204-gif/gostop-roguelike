@@ -18,7 +18,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Yokai } from '../core/yokai';
 
 const FilmShader = {
-  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, vignette: { value: 1.05 }, grain: { value: 0.03 }, tint: { value: new THREE.Vector3(1.0, 0.92, 0.82) }, flash: { value: 0 }, flashColor: { value: new THREE.Vector3(1, 0.2, 0.1) }, res: { value: new THREE.Vector2(960, 540) }, glitch: { value: 0 }, pulse: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, vignette: { value: 1.05 }, grain: { value: 0.0 }, tint: { value: new THREE.Vector3(1.0, 0.92, 0.82) }, flash: { value: 0 }, flashColor: { value: new THREE.Vector3(1, 0.2, 0.1) }, res: { value: new THREE.Vector2(960, 540) }, glitch: { value: 0 }, pulse: { value: 0 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: `
     uniform sampler2D tDiffuse; uniform float time; uniform float vignette; uniform float grain; uniform vec3 tint; uniform float flash; uniform vec3 flashColor; uniform vec2 res; uniform float glitch; uniform float pulse;
@@ -30,10 +30,11 @@ const FilmShader = {
     void main(){
       // 낡은 비디오테이프: 가끔 줄이 밀리고 화면이 떨린다
       vec2 uv = vUv;
-      float band = step(0.985 - glitch * 0.2, rand(vec2(floor(uv.y * 60.0), floor(time * 14.0))));
-      uv.x += band * (rand(vec2(time, uv.y)) - 0.5) * (0.02 + glitch * 0.06);
-      uv.x += sin(uv.y * 300.0 + time * 40.0) * 0.0006 * (1.0 + glitch * 8.0);
-      vec2 d = (uv - 0.5) * (0.003 + glitch * 0.01);
+      // 평소엔 깨끗하게, 큰 충격(glitch) 때만 화면이 밀린다
+      float band = step(0.985 - glitch * 0.2, rand(vec2(floor(uv.y * 60.0), floor(time * 14.0)))) * step(0.001, glitch);
+      uv.x += band * (rand(vec2(time, uv.y)) - 0.5) * glitch * 0.06;
+      uv.x += sin(uv.y * 300.0 + time * 40.0) * 0.005 * glitch;
+      vec2 d = (uv - 0.5) * glitch * 0.01;
       vec3 col = vec3(texture2D(tDiffuse, uv + d).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - d).b);
       // 바랜 색: 채도를 빼고 누렇게
       float l = dot(col, vec3(0.299, 0.587, 0.114));
@@ -46,10 +47,8 @@ const FilmShader = {
       col = mix(col, vec3(0.35, 0.0, 0.0), pulse * (1.0 - v) * 0.85);
       // 거친 입자와 주사선
       col += (rand(uv * (time + 1.0)) - 0.5) * grain;
-      col *= 0.94 + 0.06 * sin(vUv.y * res.y * 3.14159);
       // 색 단계를 줄이고 디더링 (싸구려 플라스틱 질감을 지운다)
-      float lv = 40.0;
-      col = floor(col * lv + bayer(gl_FragCoord.xy / 2.0)) / lv;
+
       col = mix(col, flashColor, flash * (1.0 - v * 0.6));
       gl_FragColor = vec4(col, 1.0);
     }`,
@@ -93,8 +92,7 @@ export class Stage {
 
   constructor(public canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(1);
-    canvas.style.imageRendering = 'pixelated';
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;

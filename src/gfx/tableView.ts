@@ -51,8 +51,8 @@ export class TableView {
   }
 
   private makeMesh(id: number) {
-    const front = new THREE.MeshStandardMaterial({ map: cardTexture(id, this.enh[id] ?? null), roughness: 0.42, metalness: 0.05, emissive: new THREE.Color('#000'), emissiveIntensity: 0 });
-    const back = new THREE.MeshStandardMaterial({ map: backTexture(), roughness: 0.5 });
+    const front = new THREE.MeshStandardMaterial({ map: cardTexture(id, this.enh[id] ?? null), roughness: 0.9, metalness: 0, emissive: new THREE.Color('#000'), emissiveIntensity: 0 });
+    const back = new THREE.MeshStandardMaterial({ map: backTexture(), roughness: 0.9 });
     const m = new THREE.Mesh(new THREE.BoxGeometry(CARD_W, CARD_T, CARD_H), [edgeMat, edgeMat, front, back, edgeMat, edgeMat]);
     m.castShadow = true;
     m.receiveShadow = true;
