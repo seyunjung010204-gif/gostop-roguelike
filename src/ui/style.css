@@ -404,3 +404,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .gore-screen { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 60; mix-blend-mode: multiply; opacity: 0.95; transition: transform 5s cubic-bezier(.4,0,.9,.6), opacity 2.5s ease; }
 .gore-screen.drip { transform: translateY(6vh) scaleY(1.08); }
 .gore-screen.gone { opacity: 0; }
+
+/* 미리 렌더한 절단 컷신 */
+.cine { position: fixed; inset: 0; z-index: 55; background: #000; display: flex; align-items: center; justify-content: center; animation: cine-in .35s ease; cursor: pointer; }
+.cine video { width: 100vw; height: 100vh; object-fit: cover; image-rendering: pixelated; filter: contrast(1.08) saturate(0.85); }
+.cine::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.75) 100%), repeating-linear-gradient(0deg, rgba(0,0,0,.12) 0 1px, transparent 1px 3px); }
+.cine.out { opacity: 0; transition: opacity .45s ease; }
+.cine-skip { position: absolute; right: 18px; bottom: 14px; z-index: 2; color: #8a7a6a; font-size: 13px; opacity: .6; letter-spacing: .1em; }
+@keyframes cine-in { from { opacity: 0; } to { opacity: 1; } }
+.credits a { color: #d8b07a; }
+.credits td { font-size: 13px; padding: 4px 8px; }

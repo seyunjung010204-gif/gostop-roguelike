@@ -58,6 +58,7 @@ async function title() {
       button('새로 시작', () => chooseDiff(), 'red'),
       button(`엔딩 도감 (${seen}/${Object.keys(ENDINGS).length})`, () => gallery()),
       button('규칙 보기', () => help()),
+      button('만든 이들', () => credits()),
       muteBtn,
     ),
   ));
@@ -111,6 +112,23 @@ function demoBody(id: EndingId): Body {
   if (id === 'hunter') b.leftEye = 'lost';
   if (id === 'gate' || id === 'card') b.rightLeg = 'lost';
   return b;
+}
+
+// 3D 모델 저작자 표기 (CC BY)
+async function credits() {
+  type Cr = { name: string; author: string; license: string; url: string };
+  let list: Cr[] = [];
+  try { list = Object.values(await (await fetch(`${import.meta.env.BASE_URL}models/credits.json`)).json()) as Cr[]; } catch { /* 없으면 빈 목록 */ }
+  const w = layer(h('div', { class: 'help panel credits' },
+    h('h3', null, '만든 이들'),
+    h('p', null, '이 게임의 3D 모델은 아래 작가들이 크리에이티브 커먼즈 저작자표시(CC BY) 라이선스로 공개한 작품을 손질해 썼다. 고맙다.'),
+    h('table', null, ...list.map((c) => h('tr', null,
+      h('td', null, h('a', { href: c.url, target: '_blank', rel: 'noopener' }, c.name)),
+      h('td', null, c.author),
+      h('td', null, h('a', { href: 'https://creativecommons.org/licenses/by/4.0/', target: '_blank', rel: 'noopener' }, c.license)))) ),
+    h('p', { class: 'muted', style: 'font-size:13px' }, '원본에서 크기·모양·재질을 바꾸고 일부를 잘라냈다. 절단 장면 영상도 이 모델들로 렌더했다.'),
+    h('div', { class: 'row', style: 'margin-top:12px' }, button('닫기', () => w.remove())),
+  ));
 }
 
 function help() {

@@ -1,5 +1,6 @@
 // 3D 무대: 어두운 방, 담요 깔린 상, 촛불, 요괴. 후처리로 빛 번짐·비네트·필름 노이즈.
 import * as THREE from 'three';
+import { playCutscene } from './cutscene';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -362,6 +363,8 @@ export class Stage {
     this.arms.setBody(b);
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const self = this;
+    // 미리 렌더한 컷신을 먼저 틀고, 안 되면 실시간 3D 연출
+    if (await playCutscene(p)) { this.shakeCam(0.4); return; }
     await sacrificeCine({
       scene: this.scene, camera: this.camera, arms: this.arms, blood: this.blood,
       get bloodFloor() { return 0; }, set bloodFloor(v: number) { self.bloodFloor = v; },
