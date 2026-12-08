@@ -29,7 +29,7 @@ export const MODEL_CFG: Record<Yokai['shape'], Cfg> = {
   giant: { file: 'giant', h: 1.9, pos: [0, -0.65, 0.3], waist: -1, neck: 0.3, lean: 0.15, headTurn: 0.7, extras: giantBody },
   tall: { file: 'tall', h: 4.2, pos: [0, -3.1, 0.3], waist: 0.35, neck: 0.68, lean: 0.2, headTurn: 1 },
   beast: { file: 'beast', h: 4.8, pos: [0, -3.1, -0.3], waist: 0.5, neck: 0.8, lean: 0.4, headTurn: 0.9 },
-  fox: { file: 'fox', h: 3.0, pos: [0, -2.5, 0.9], waist: 0.08, neck: 0.7, lean: 0.12, headTurn: 0.7, tint: '#b8aaa4', extras: foxBody },
+  fox: { file: 'fox', h: 5.0, pos: [0, -3.1, 0.1], waist: 0.5, neck: 0.8, lean: 0.12, headTurn: 0.8, extras: foxLight },
   water: { file: 'water', h: 4.3, pos: [0, -3.1, 0.2], waist: 0.48, neck: 0.8, lean: 0.45, headTurn: 0.9, tint: '#e8f0f0' },
   horned: { file: 'horned', h: 2.6, pos: [0, -0.9, 0.2], waist: -1, neck: 0.5, lean: 0.1, headTurn: 0.8, tint: '#b8a898', extras: hornedFire },
   serpent: { file: 'serpent', h: 3.4, pos: [0, -1.2, 0.3], waist: -1, neck: 0.3, lean: 0.05, headTurn: 0.7, tint: '#d8e4c0', extras: serpentBody },
@@ -135,7 +135,11 @@ export function buildModelYokai(y: Yokai): YokaiRig {
       m.receiveShadow = true;
       m.frustumCulled = false;
       const mats = (Array.isArray(m.material) ? m.material : [m.material]).map((mm) => {
-        const c = (mm as THREE.MeshStandardMaterial).clone();
+        const src = mm as THREE.MeshStandardMaterial | THREE.MeshBasicMaterial | undefined;
+        // 빛을 안 받는 재질(애니풍 모델에 흔함)은 어두운 방에서 떠 보이므로 빛을 받는 재질로 바꾼다
+        const c = !src ? new THREE.MeshStandardMaterial({ color: '#ccc' })
+          : (src as THREE.MeshStandardMaterial).isMeshStandardMaterial ? (src as THREE.MeshStandardMaterial).clone()
+          : new THREE.MeshStandardMaterial({ map: src.map, color: src.color, transparent: src.transparent, alphaTest: src.alphaTest, side: src.side, opacity: src.opacity, roughness: 0.7, name: src.name });
         if (cfg.tint) c.color.multiply(new THREE.Color(cfg.tint));
         if (cfg.dark) c.color.multiplyScalar(cfg.dark);
         c.envMapIntensity = 0.4;
@@ -270,7 +274,20 @@ function giantBody(r: ExtraCtx) {
 }
 
 // 구미호: 실제 사람 얼굴 위에 흰 여우 귀, 흰 소복, 아홉 꼬리, 가늘고 긴 손
-function foxBody(r: ExtraCtx) {
+// 애니풍 구미호: 귀·꼬리는 모델에 있다. 얼굴만 초상화처럼 비춘다
+function foxLight(r: ExtraCtx) {
+  const [x, y, z] = r.cfg.pos;
+  const h = r.cfg.h;
+  const key = new THREE.SpotLight('#ffe6d2', 2, 8, 0.5, 0.9, 1.2);
+  key.position.set(x + 1.0, y + h * 1.0, z + 2.6);
+  key.target.position.set(x, y + h * 0.82, z);
+  r.group.add(key, key.target);
+  const fill = new THREE.PointLight('#8fa0ff', 1.5, 5, 2);
+  fill.position.set(x - 1.4, y + h * 0.85, z + 1.2);
+  r.group.add(fill);
+}
+
+export function foxBody(r: ExtraCtx) {
   const [x, y, z] = r.cfg.pos;
   const h = r.cfg.h;
   // 머리는 칠흑, 피부는 창백하게, 캐미솔은 핏물 밴 흰 비단, 반바지는 검붉게

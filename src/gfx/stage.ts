@@ -417,6 +417,7 @@ export class Stage {
     if (this.rig) {
       this.rig.update(t, dt, this.look);
       for (const m of this.rig.skins) {
+        if (!m.emissive) continue;
         if (!m.userData.e0) m.userData.e0 = { c: m.emissive.clone(), i: m.emissiveIntensity };
         const e0 = m.userData.e0 as { c: THREE.Color; i: number };
         if (this.hitGlow > 0.01) { m.emissive.copy(this.glowColor); m.emissiveIntensity = this.hitGlow; }
