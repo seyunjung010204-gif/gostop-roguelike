@@ -241,7 +241,7 @@ export class Fireworks {
     this.doors.forEach((d, i) => { d.rotation.y = (i ? -1 : 1) * this.open * 1.4; });
     // 불꽃이 터지면 문과 담이 잠깐 밝아진다
     this.flashK *= Math.exp(-dt * 3);
-    if (this.gateMat) this.gateMat.color.setScalar(3.2 + this.flashK * 2);
+    if (this.gateMat) this.gateMat.color.setScalar(1.6 + this.flashK);
   }
 
   dispose() {
