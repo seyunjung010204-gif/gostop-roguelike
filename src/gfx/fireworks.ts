@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Stage } from './stage';
 import type { Firework } from '../core/run';
 import { sfx } from '../audio';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const W = 16, H = 9;
 type Bomb = { f: Firework; pos: THREE.Vector3; orb: THREE.Sprite; lit: boolean; depth: number };
@@ -15,7 +16,9 @@ export class Fireworks {
   goal = 100;
   private bombs: Bomb[] = [];
   private bursts: Burst[] = [];
-  private doors: THREE.Mesh[] = [];
+  private doors: THREE.Object3D[] = [];
+  private gateMat: THREE.MeshBasicMaterial | null = null;
+  private flashK = 0;
   private gateLight!: THREE.Mesh;
   private glowTex = glowTexture();
   private score = 0;
@@ -48,6 +51,7 @@ export class Fireworks {
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(30, 3.2), dark);
     wall.position.set(0, -3.3, -1.1);
     s.add(r, wall);
+    const flatGate: THREE.Object3D[] = [r, wall];
     // 문틈 빛 + 문짝
     const light = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), new THREE.MeshBasicMaterial({ color: '#000000', toneMapped: false }));
     light.position.set(0, -3.2, -1.05);
@@ -56,10 +60,11 @@ export class Fireworks {
     // 처마 윤곽과 붉은 등롱
     const edge = new THREE.Line(new THREE.BufferGeometry().setFromPoints(roof.getPoints(40).map((v) => new THREE.Vector3(v.x, v.y - 1.6, -0.98))), new THREE.LineBasicMaterial({ color: '#5a2418' }));
     s.add(edge);
+    flatGate.push(edge);
     for (const x of [-4.2, -2.2, 2.2, 4.2]) {
       const lan = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: '#ff4020', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
       lan.scale.set(0.7, 0.9, 1);
-      lan.position.set(x, -2.0, -0.9);
+      lan.position.set(x * (x > 3 || x < -3 ? 1.1 : 1.18), -2.05, -0.1);
       s.add(lan);
     }
     for (const sx of [-1, 1]) {
@@ -69,7 +74,33 @@ export class Fireworks {
       d.position.x = -sx * 0.75;
       pivot.add(d);
       s.add(pivot);
-      this.doors.push(d);
+      this.doors.push(pivot);
+      flatGate.push(pivot);
+    }
+    this.loadGate(flatGate);
+  }
+
+  // 블렌더로 짓고 빛을 구운 궁궐 문. 문짝 두 개는 경첩이 원점이다
+  private async loadGate(flat: THREE.Object3D[]) {
+    const base = import.meta.env.BASE_URL;
+    try {
+      const [gltf, tex] = await Promise.all([
+        new GLTFLoader().loadAsync(`${base}gate/gate.glb`),
+        new THREE.TextureLoader().loadAsync(`${base}gate/gate.webp`),
+      ]);
+      tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      const mat = new THREE.MeshBasicMaterial({ map: tex });
+      this.gateMat = mat;
+      gltf.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = mat; });
+      const L = gltf.scene.getObjectByName('doorL'), R = gltf.scene.getObjectByName('doorR');
+      if (!L || !R) throw new Error('gate doors missing');
+      for (const o of flat) this.scene.remove(o);
+      this.doors = [L, R];
+      this.gateLight.position.set(0, -3.06, -1.4);
+      this.gateLight.scale.set(1.1, 1.0, 1);
+      this.scene.add(gltf.scene);
+    } catch (e) {
+      console.warn('gate load failed', e);
     }
   }
 
@@ -185,6 +216,7 @@ export class Fireworks {
     const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.16, map: this.glowTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     this.scene.add(pts);
     this.bursts.push({ pts, vel, age: 0, life: 1.8 });
+    this.flashK = Math.min(1.2, this.flashK + n / 400);
   }
 
   private update(t: number, dt: number) {
@@ -206,7 +238,10 @@ export class Fireworks {
     const target = Math.min(1, this.score / this.goal);
     this.open += (target - this.open) * Math.min(1, dt * 2);
     (this.gateLight.material as THREE.MeshBasicMaterial).color.setRGB(1.6 * this.open, 1.4 * this.open, 0.9 * this.open);
-    this.doors.forEach((d, i) => { (d.parent as THREE.Group).rotation.y = (i ? -1 : 1) * this.open * 1.4; });
+    this.doors.forEach((d, i) => { d.rotation.y = (i ? -1 : 1) * this.open * 1.4; });
+    // 불꽃이 터지면 문과 담이 잠깐 밝아진다
+    this.flashK *= Math.exp(-dt * 3);
+    if (this.gateMat) this.gateMat.color.setScalar(3.2 + this.flashK * 2);
   }
 
   dispose() {

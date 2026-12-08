@@ -1008,8 +1008,13 @@ function endingScene(id: EndingId, body: Body, o: EndOpts | null) {
   table.group.visible = false;
   document.getElementById('blind')?.classList.add('fade');
   const e = ENDINGS[id];
-  const cv = h('canvas', { width: String(EW), height: String(EH), class: 'end-art' });
-  drawEnding(cv.getContext('2d')!, id, body);
+  // 블렌더로 렌더한 엔딩 그림. 못 불러오면 캔버스 그림으로
+  const cv = h('img', { class: 'end-art', alt: '', src: `${import.meta.env.BASE_URL}endings/${id}.webp` }) as HTMLImageElement;
+  cv.onerror = () => {
+    const c = h('canvas', { width: String(EW), height: String(EH), class: 'end-art' }) as HTMLCanvasElement;
+    drawEnding(c.getContext('2d')!, id, body);
+    cv.replaceWith(c);
+  };
   const text = h('div', { class: 'end-text' });
   const after = h('div', { class: 'end-after' });
   const wrap = h('div', { class: `ending ${e.good}` }, cv, h('div', { class: 'end-head' }, h('small', null, `엔딩 ${e.no} / ${Object.keys(ENDINGS).length}`), h('h2', null, e.title)), text, after);
