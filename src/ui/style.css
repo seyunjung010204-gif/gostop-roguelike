@@ -74,16 +74,17 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ── 전투 HUD */
 .hud-top { position: fixed; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; pointer-events: none; }
 .hud-top > * { pointer-events: auto; }
-.foe { padding: 6px 12px 10px; min-width: 270px; max-width: 380px; }
-.foe .name { font-family: var(--title); font-size: 46px; line-height: .9; color: #d6c8aa; text-shadow: 2px 2px 0 #000; }
-.foe .sub { color: var(--muted); font-size: 13px; margin: 2px 0 8px; }
+.foe, .me { border-width: 12px; border-image-width: 15px; }
+.foe { padding: 2px 8px 4px; min-width: 190px; max-width: 260px; }
+.foe .name { font-family: var(--title); font-size: 32px; line-height: .9; color: #d6c8aa; text-shadow: 2px 2px 0 #000; }
+.foe .sub { color: var(--muted); font-size: 11px; margin: 1px 0 4px; }
 .hp { position: relative; height: 20px; background: var(--bar) center / 100% 100% no-repeat; overflow: hidden; }
 .hp > i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: var(--bar-fill) left center / 300px 100% no-repeat; transition: width .6s cubic-bezier(.2,.8,.2,1); }
 .hp > b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; font-weight: 400; text-shadow: 1px 1px 0 #000, 0 0 4px #000; }
-.abil { margin-top: 8px; display: flex; flex-direction: column; gap: 2px; }
-.abil span { font-size: 13px; color: #d88a78; }
+.abil { margin-top: 4px; display: flex; flex-direction: column; gap: 2px; }
+.abil span { font-size: 11px; color: #d88a78; }
 .abil span::before { content: '─ '; color: var(--red2); }
-.me { padding: 6px 14px; display: flex; gap: 16px; align-items: center; }
+.me { padding: 2px 8px; display: flex; gap: 10px; align-items: center; }
 .lanterns { display: flex; gap: 5px; }
 .lantern { width: 20px; height: 30px; position: relative; border-radius: 45% 45% 35% 35% / 50% 50% 40% 40%;
   background: repeating-linear-gradient(0deg, rgba(0,0,0,.35) 0 1px, transparent 1px 6px), radial-gradient(circle at 50% 60%, #ffc060, #c0401a 55%, #4a0a04);
@@ -92,8 +93,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .lantern::after { content: ''; position: absolute; left: 9px; width: 2px; bottom: -6px; height: 6px; background: #4a1a0a; }
 .lantern.off { background: repeating-linear-gradient(0deg, rgba(0,0,0,.4) 0 1px, transparent 1px 6px), #1c1410; box-shadow: none; opacity: .7; }
 .stat { text-align: center; line-height: 1.1; }
-.stat small { display: block; color: var(--muted); font-size: 12px; }
-.stat b { font-size: 22px; font-weight: 400; }
+.stat small { display: block; color: var(--muted); font-size: 11px; }
+.stat b { font-size: 18px; font-weight: 400; }
 .talis-row { position: fixed; left: 12px; bottom: 12px; display: flex; gap: 8px; }
 .talis { width: 46px; height: 74px; background-size: cover; box-shadow: 2px 4px 8px rgba(0,0,0,.9); position: relative; cursor: help; transition: transform .15s; }
 .talis:nth-child(odd) { transform: rotate(-3deg); }
@@ -263,7 +264,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (max-width: 760px) {
   .booths { grid-template-columns: 1fr; }
   .foe { min-width: 0; max-width: 58vw; }
-  .foe .name { font-size: 34px; }
+  .foe .name { font-size: 26px; }
   .scores { display: none; }
   .ticker { display: none; }
   .talis { width: 34px; height: 54px; }
@@ -298,12 +299,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* ───────────── 체력 · 몸 · 효과 · 도구 */
 .me-col { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-.stat.wide { min-width: 210px; }
-.me-hp { height: 22px; margin: 2px 0 4px; }
+.stat.wide { min-width: 170px; }
+.me-hp { height: 18px; margin: 1px 0 3px; }
 .me-hp > i { background: var(--bar-fill) left center / 300px 100% no-repeat; filter: brightness(1.3); }
 .me-hp::after { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: var(--cut, 0%); background: repeating-linear-gradient(135deg, #1a0000 0 4px, #3a0404 4px 8px); box-shadow: inset 2px 0 0 #000; }
 .body-row { display: flex; gap: 3px; justify-content: center; }
-.bp { font: 12px/1 var(--serif); padding: 3px 3px; background: rgba(0,0,0,.4); color: #b8a88a; cursor: help; }
+.bp { font: 11px/1 var(--serif); padding: 3px 3px; background: rgba(0,0,0,.4); color: #b8a88a; cursor: help; }
 .bp.lost { color: #ff5a4a; background: #2a0000; text-decoration: line-through; text-decoration-color: #c00; }
 .bp.yokai { color: #e0a0ff; background: #200a26; text-shadow: 0 0 6px #a040ff; }
 .body-row.big { gap: 8px; }
