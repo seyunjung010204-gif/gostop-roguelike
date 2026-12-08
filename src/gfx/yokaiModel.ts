@@ -29,7 +29,7 @@ export const MODEL_CFG: Record<Yokai['shape'], Cfg> = {
   giant: { file: 'giant', h: 1.9, pos: [0, -0.65, 0.3], waist: -1, neck: 0.3, lean: 0.15, headTurn: 0.7, extras: giantBody },
   tall: { file: 'tall', h: 4.2, pos: [0, -3.1, 0.3], waist: 0.35, neck: 0.68, lean: 0.2, headTurn: 1 },
   beast: { file: 'beast', h: 4.8, pos: [0, -3.1, -0.3], waist: 0.5, neck: 0.8, lean: 0.4, headTurn: 0.9 },
-  fox: { file: 'fox', h: 5.0, pos: [0, -3.1, 0.1], waist: 0.5, neck: 0.8, lean: 0.12, headTurn: 0.8, extras: foxLight },
+  fox: { file: 'fox', h: 5.0, pos: [0, -3.1, 0.1], waist: 0.5, neck: 0.8, lean: 0.12, headTurn: 0.8, tint: '#a8a0a0', extras: foxLight },
   water: { file: 'water', h: 4.3, pos: [0, -3.1, 0.2], waist: 0.48, neck: 0.8, lean: 0.45, headTurn: 0.9, tint: '#e8f0f0' },
   horned: { file: 'horned', h: 2.6, pos: [0, -0.9, 0.2], waist: -1, neck: 0.5, lean: 0.1, headTurn: 0.8, tint: '#b8a898', extras: hornedFire },
   serpent: { file: 'serpent', h: 3.4, pos: [0, -1.2, 0.3], waist: -1, neck: 0.3, lean: 0.05, headTurn: 0.7, tint: '#d8e4c0', extras: serpentBody },
