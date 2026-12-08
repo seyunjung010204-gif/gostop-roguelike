@@ -13,6 +13,7 @@ import { PlayerArms, stainTexture, sacrificeCine } from './player3d';
 import { BloodSpray } from './flesh';
 import type { Body, Part } from '../core/body';
 import { tweenUpdate, tween, ease } from './tween';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Yokai } from '../core/yokai';
 
 const FilmShader = {
@@ -104,7 +105,7 @@ export class Stage {
     this.camera.lookAt(LOOK);
 
     this.scene.background = new THREE.Color('#030202');
-    this.scene.fog = new THREE.FogExp2('#040202', 0.07);
+    this.scene.fog = new THREE.FogExp2('#040202', 0.045);
 
     this.buildRoom();
 
@@ -146,10 +147,11 @@ export class Stage {
     blanket.receiveShadow = true;
     s.add(blanket);
 
-    // 뒤쪽 창호지 문 (달빛이 비침)
+    // 뒤쪽 창호지 문 (달빛이 비침). 블렌더에서 구운 방이 오면 치운다
     const door = new THREE.Mesh(new THREE.PlaneGeometry(22, 11), new THREE.MeshStandardMaterial({ map: paperDoorTexture(), emissive: new THREE.Color('#3a2a18'), emissiveIntensity: 0.6, roughness: 1 }));
     door.position.set(0, 4, -9);
     s.add(door);
+    this.loadRoom(door, floor);
 
     // 빛
     s.add(new THREE.HemisphereLight('#3a3450', '#080504', 0.25));
@@ -211,6 +213,35 @@ export class Stage {
     face.target.position.set(0, 2.2, -3.4);
     s.add(face, face.target);
     this.faceLight = face;
+  }
+
+  // 블렌더로 짓고 빛을 구운 방 (창호지 문, 금줄, 핏자국, 바닥 초). 조명 계산 없이 구운 색을 그대로 쓴다
+  private roomMat: THREE.MeshBasicMaterial | null = null;
+  private roomFlames: THREE.Sprite[] = [];
+  private async loadRoom(door: THREE.Mesh, floor: THREE.Mesh) {
+    const base = import.meta.env.BASE_URL;
+    try {
+      const [gltf, tex] = await Promise.all([
+        new GLTFLoader().loadAsync(`${base}room/room.glb`),
+        new THREE.TextureLoader().loadAsync(`${base}room/room.webp`),
+      ]);
+      tex.flipY = false;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      const mat = new THREE.MeshBasicMaterial({ map: tex });
+      this.roomMat = mat;
+      gltf.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = mat; });
+      this.scene.add(gltf.scene);
+      this.scene.remove(door);
+      floor.position.y = -1.26;
+      for (const [x, y, z, k] of [[-8.6, -0.5, -7.7, 1], [8.3, -0.25, -8.0, 1], [-6.9, -0.75, -8.3, 0.7]]) {
+        const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+        f.position.set(x, y, z); f.scale.set(0.2 * k, 0.4 * k, 1);
+        this.scene.add(f); this.roomFlames.push(f);
+      }
+    } catch (e) {
+      console.warn('room load failed', e);
+    }
   }
 
   setYokai(y: Yokai | null) {
@@ -407,6 +438,8 @@ export class Stage {
     const f = 0.85 + Math.sin(t * 9) * 0.05 + Math.sin(t * 23.7) * 0.04 + (Math.random() - 0.5) * 0.05;
     this.candle.intensity = 60 * f;
     this.flame.scale.set(0.34 + Math.sin(t * 13) * 0.02, 0.68 * f + 0.05, 1);
+    if (this.roomMat) this.roomMat.color.setScalar(1.35 + (f - 0.85) * 1.2);
+    this.roomFlames.forEach((fl, i) => { const k = i === 2 ? 0.7 : 1; fl.scale.set(0.2 * k, (0.36 + Math.sin(t * 11 + i * 2) * 0.04 + Math.random() * 0.03) * k, 1); });
     // 불티
     const p = this.embers.geometry.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) {
