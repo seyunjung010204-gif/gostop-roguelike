@@ -6,7 +6,8 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { blanketTexture, woodTexture, paperDoorTexture, setAniso } from './textures';
-import { buildYokai, type YokaiRig } from './yokai3d';
+import { type YokaiRig } from './yokai3d';
+import { buildModelYokai } from './yokaiModel';
 import { PlayerArms, stainTexture, sacrificeCine } from './player3d';
 import { BloodSpray } from './flesh';
 import type { Body, Part } from '../core/body';
@@ -14,7 +15,7 @@ import { tweenUpdate, tween, ease } from './tween';
 import type { Yokai } from '../core/yokai';
 
 const FilmShader = {
-  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, vignette: { value: 1.15 }, grain: { value: 0.06 }, tint: { value: new THREE.Vector3(1.0, 0.92, 0.82) }, flash: { value: 0 }, flashColor: { value: new THREE.Vector3(1, 0.2, 0.1) }, res: { value: new THREE.Vector2(960, 540) }, glitch: { value: 0 }, pulse: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, vignette: { value: 1.05 }, grain: { value: 0.03 }, tint: { value: new THREE.Vector3(1.0, 0.92, 0.82) }, flash: { value: 0 }, flashColor: { value: new THREE.Vector3(1, 0.2, 0.1) }, res: { value: new THREE.Vector2(960, 540) }, glitch: { value: 0 }, pulse: { value: 0 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: `
     uniform sampler2D tDiffuse; uniform float time; uniform float vignette; uniform float grain; uniform vec3 tint; uniform float flash; uniform vec3 flashColor; uniform vec2 res; uniform float glitch; uniform float pulse;
@@ -33,18 +34,18 @@ const FilmShader = {
       vec3 col = vec3(texture2D(tDiffuse, uv + d).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - d).b);
       // 바랜 색: 채도를 빼고 누렇게
       float l = dot(col, vec3(0.299, 0.587, 0.114));
-      col = mix(vec3(l), col, 0.72) * tint;
+      col = mix(vec3(l), col, 0.8) * tint;
       // 어두운 곳은 더 깊게 (그림자 속에 무엇이 있는지 모르게)
-      col = pow(col, vec3(1.18));
+      col = pow(col, vec3(1.06));
       float v = smoothstep(0.92, 0.18, length((vUv - 0.5) * vec2(1.25, 1.0)) * vignette);
-      col *= mix(0.12, 1.0, v);
+      col *= mix(0.2, 1.0, v);
       // 체력이 낮으면 가장자리가 붉게 맥박친다
       col = mix(col, vec3(0.35, 0.0, 0.0), pulse * (1.0 - v) * 0.85);
       // 거친 입자와 주사선
       col += (rand(uv * (time + 1.0)) - 0.5) * grain;
       col *= 0.94 + 0.06 * sin(vUv.y * res.y * 3.14159);
       // 색 단계를 줄이고 디더링 (싸구려 플라스틱 질감을 지운다)
-      float lv = 22.0;
+      float lv = 40.0;
       col = floor(col * lv + bayer(gl_FragCoord.xy / 2.0)) / lv;
       col = mix(col, flashColor, flash * (1.0 - v * 0.6));
       gl_FragColor = vec4(col, 1.0);
@@ -150,7 +151,7 @@ export class Stage {
     s.add(door);
 
     // 빛
-    s.add(new THREE.HemisphereLight('#2a2840', '#050302', 0.12));
+    s.add(new THREE.HemisphereLight('#3a3450', '#080504', 0.25));
     // 손패를 읽을 수 있게 비추는 약한 보조광 (그림자 없음)
     const fill = new THREE.PointLight('#ffd6a0', 14, 7, 1.6);
     fill.position.set(-0.6, 3.2, 4.2);
@@ -218,7 +219,7 @@ export class Stage {
     this.yokaiGroup.position.set(0, YOKAI_Y, -3.9);
     this.hitGlow = 0;
     if (!y) return;
-    this.rig = buildYokai(y);
+    this.rig = buildModelYokai(y);
     this.yokaiGroup.add(this.rig.group);
     // 등장: 어둠 속에서 천천히 몸을 일으킨다
     this.yokaiGroup.position.y = YOKAI_Y - 2.6;
