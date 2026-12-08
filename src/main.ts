@@ -12,6 +12,7 @@ import { Stage } from './gfx/stage';
 import { TableView } from './gfx/tableView';
 import { cardImage, talismanImage, clearCardCache } from './gfx/textures';
 import { Run, CONSUMABLES, type HandOutcome, type ConsumableId } from './core/run';
+import { saveRun, loadRun, saveInfo, clearSave } from './core/save';
 import { card, KIND_NAME } from './core/cards';
 import { ACTS, ABILITY_TEXT } from './core/yokai';
 import { talisman, TALISMANS, ENHANCE_INFO } from './core/talismans';
@@ -55,7 +56,11 @@ async function title() {
     h('h2', null, '요괴장터'),
     h('p', null, '요괴와 화투를 쳐서 요괴 세계를 탈출하라. 판돈이 떨어지면, 네 몸이 판돈이다.'),
     h('div', { class: 'menu' },
-      button('새로 시작', () => chooseDiff(), 'red'),
+      ...(saveInfo() ? [button(`이어하기 (${ACTS[Math.min(2, saveInfo()!.act)]} ${saveInfo()!.stage + 1}번째 상대)`, () => continueRun(), 'red')] : []),
+      button('새로 시작', () => {
+        if (saveInfo() && !confirm('새로 시작하면 이어하던 판이 지워집니다. 계속할까요?')) return;
+        chooseDiff();
+      }, saveInfo() ? undefined : 'red'),
       button(`엔딩 도감 (${seen}/${Object.keys(ENDINGS).length})`, () => gallery()),
       button('규칙 보기', () => help()),
       button('만든 이들', () => credits()),
@@ -75,6 +80,17 @@ function ageGate() {
       button('나가기', () => { location.href = 'https://www.google.com'; }, 'ghost')),
   ));
   w.classList.add('age-wrap');
+}
+
+function continueRun() {
+  const l = loadRun();
+  if (!l) { toast('저장된 판을 불러오지 못했다', 2200); clearSave(); title(); return; }
+  sfx.click(); sfx.unlock(); sfx.ambient(true);
+  run = l.run;
+  lastDiff = run.diff.id;
+  clear();
+  updateBlind();
+  if (l.where === 'market') marketplace(); else battle();
 }
 
 function chooseDiff() {
@@ -257,6 +273,7 @@ function fireTalisman(id: string) {
 }
 
 async function battle() {
+  saveRun(run, 'battle');
   clear();
   table.group.visible = true;
   const y = run.yokai;
@@ -417,6 +434,7 @@ async function doSacrifice(p: Part) {
 
 // 처형: 요괴마다 다른 동작과 대사
 async function execution(y: Yokai, reason: 'broke' | 'dead') {
+  clearSave();
   table.clickable.clear();
   table.onClick = null;
   hud?.root.remove();
@@ -689,6 +707,7 @@ function statusBar() {
 }
 
 function marketplace() {
+  saveRun(run, 'market');
   clear();
   table.group.visible = false;
   stage.setYokai(null);
@@ -720,6 +739,7 @@ function marketplace() {
     h('div', { class: 'next' },
       h('div', null, h('div', { class: 'muted', style: 'font-size:13px' }, `다음 상대 · ${['졸개', '큰 요괴', '우두머리'][y.tier]} · 판돈 ${run.ante}닢`), h('div', { class: 'who' }, y.name), h('div', { class: 'muted', style: 'font-size:13px' }, [y.title, ...y.abilities.filter((a) => a !== 'none').map((a) => ABILITY_TEXT[a])].join(' · '))),
       button('싸우러 간다', () => battle(), 'red'),
+      button('저장하고 제목으로', () => { saveRun(run, 'market'); toast('저장했다', 1400); title(); }, 'ghost'),
     ),
   ));
 }
@@ -987,6 +1007,7 @@ async function finale() {
 
 interface EndOpts { won: boolean; executed?: boolean; grade?: string; fwScore?: number; maxChain?: number }
 async function endingFlow(o: EndOpts) {
+  clearSave();
   clear();
   hud?.root.remove();
   hud = null;
