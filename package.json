@@ -4,7 +4,7 @@
   "description": "고! 스톱! 요괴장터 - 고스톱 로그라이크",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node tools/patch-manifest.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "balance": "BALANCE=1 vitest run"

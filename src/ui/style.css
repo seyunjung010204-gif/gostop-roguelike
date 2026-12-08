@@ -20,7 +20,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #030202; color: var(--ink); font-family: var(--serif); user-select: none; -webkit-user-select: none; }
 #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-#ui { position: fixed; inset: 0; pointer-events: none; }
+#ui { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
 #ui > * { pointer-events: auto; }
 #boot { position: fixed; inset: 0; display: grid; place-items: center; font-size: 26px; color: var(--muted); background: #030202; transition: opacity .8s; }
 button { font: inherit; color: inherit; cursor: pointer; }
@@ -358,11 +358,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes splatStay { from { opacity: 0; transform: scale(1.4); } to { opacity: 1; transform: scale(1); } }
 
 /* ───────────── 한쪽 눈 */
-#blind { position: fixed; inset: 0; pointer-events: none; z-index: 40; transition: opacity 1.2s; }
+#blind { position: fixed; inset: 0; pointer-events: none; z-index: 1; transition: opacity 1.2s; }
 #blind.fade { opacity: 0; }
-#blind.l { background: linear-gradient(90deg, #000 0 38%, rgba(0,0,0,.92) 44%, rgba(0,0,0,.4) 50%, transparent 56%); }
-#blind.r { background: linear-gradient(270deg, #000 0 38%, rgba(0,0,0,.92) 44%, rgba(0,0,0,.4) 50%, transparent 56%); }
-#blind.l::after, #blind.r::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0,0,0,.5)); }
+#blind.l { background: linear-gradient(90deg, rgba(0,0,0,.62) 0, rgba(0,0,0,.45) 22%, rgba(0,0,0,.18) 40%, transparent 52%); backdrop-filter: blur(1.5px); -webkit-mask: linear-gradient(90deg, #000 30%, transparent 50%); mask: linear-gradient(90deg, #000 30%, transparent 50%); }
+#blind.r { background: linear-gradient(270deg, rgba(0,0,0,.62) 0, rgba(0,0,0,.45) 22%, rgba(0,0,0,.18) 40%, transparent 52%); backdrop-filter: blur(1.5px); -webkit-mask: linear-gradient(270deg, #000 30%, transparent 50%); mask: linear-gradient(270deg, #000 30%, transparent 50%); }
+#blind.l::after, #blind.r::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, transparent 60%, rgba(0,0,0,.25)); }
 #blind.ly { background: linear-gradient(90deg, rgba(120,0,0,.28), transparent 45%); mix-blend-mode: multiply; animation: veinPulse 3s infinite; }
 #blind.ry { background: linear-gradient(270deg, rgba(120,0,0,.28), transparent 45%); mix-blend-mode: multiply; animation: veinPulse 3s infinite; }
 @keyframes veinPulse { 50% { opacity: .55; } }

@@ -122,18 +122,18 @@ function buildArm(s: number, state: 'ok' | 'lost' | 'yokai'): ArmBuild {
   const prox = new THREE.Group();
   const dist = new THREE.Group();
   group.add(prox, dist);
-  const W = V(s * 4.0, 0.15, 3.05); // 손목
-  const F = V(s * 4.25, 0.26, 4.35); // 소매 끝
-  const E = V(s * 4.7, 0.5, 6.0); // 팔꿈치 (화면 밖)
+  const W = V(s * 3.15, 0.2, 2.45); // 손목
+  const F = V(s * 3.5, 0.36, 4.0); // 소매 끝
+  const E = V(s * 4.1, 0.75, 5.8); // 팔꿈치 (화면 밖)
   const S = V(s * 3.6, 3.0, 8.4); // 어깨
   const cut = lerpV(W, F, 0.45);
   const dir = F.clone().sub(W).normalize();
   const skinM = state === 'yokai' ? M.yokai : M.skin;
   // 소매: 넓은 저고리 소매, 흙과 피에 절었다
-  const sleeve = new THREE.Mesh(taperTube([F.clone().add(V(0, 0.02, -0.05)), F.clone().add(V(s * 0.1, 0.1, 0.6)), E, S], (t) => 0.3 + t * 0.25, 40, 18), M.sleeve);
+  const sleeve = new THREE.Mesh(taperTube([F.clone().add(V(0, 0.02, -0.05)), F.clone().add(V(s * 0.1, 0.1, 0.6)), E, S], (t) => 0.42 + t * 0.3, 40, 18), M.sleeve);
   sleeve.castShadow = true;
   prox.add(sleeve);
-  const forearmR = (t: number) => (state === 'yokai' ? 0.15 : 0.13) + t * 0.035;
+  const forearmR = (t: number) => (state === 'yokai' ? 0.22 : 0.19) + t * 0.05;
   // 소매 안쪽에서 잘린 곳까지 (몸통 쪽)
   prox.add(new THREE.Mesh(taperTube([F, cut], (t) => forearmR(1 - t * 0.45), 12, 14), skinM));
   let hand: Hand | null = null;
@@ -151,8 +151,8 @@ function buildArm(s: number, state: 'ok' | 'lost' | 'yokai'): ArmBuild {
     prox.add(pool);
   } else {
     dist.add(new THREE.Mesh(taperTube([cut, W], (t) => forearmR(0.55 - t * 0.55), 12, 14), skinM));
-    hand = makeHand(skinM, { size: 0.6, long: state === 'yokai' ? 1.35 : 1, claw: state === 'yokai' ? 0.8 : 0, nails: state === 'yokai' ? '#0a0806' : '#b8907a', seed: 300 + s });
-    hand.group.position.copy(W).add(V(-s * 0.03, -0.07, -0.3));
+    hand = makeHand(skinM, { size: 0.95, long: state === 'yokai' ? 1.35 : 1, claw: state === 'yokai' ? 0.8 : 0, nails: state === 'yokai' ? '#0a0806' : '#b8907a', seed: 300 + s });
+    hand.group.position.copy(W).add(V(-s * 0.05, -0.1, -0.45));
     hand.group.rotation.y = s * 0.3;
     hand.group.rotation.z = -s * 0.12;
     dist.add(hand.group);

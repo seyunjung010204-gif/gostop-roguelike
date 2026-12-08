@@ -1,0 +1,28 @@
+{
+  "name": "gostop-yokai-desktop",
+  "productName": "GostopYokai",
+  "version": "1.0.0",
+  "description": "고! 스톱! 요괴장터",
+  "main": "main.js",
+  "author": "gostop-roguelike",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "app.gostop.yokai",
+    "productName": "GostopYokai",
+    "files": ["main.js", "package.json"],
+    "extraResources": [{ "from": "../dist", "to": "game" }],
+    "artifactName": "GostopYokai-${os}-${arch}.${ext}",
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "shortcutName": "고스톱 요괴장터", "createDesktopShortcut": true },
+    "mac": { "target": [{ "target": "dmg", "arch": ["universal"] }], "identity": null, "category": "public.app-category.games" },
+    "dmg": { "title": "GostopYokai" }
+  }
+}
