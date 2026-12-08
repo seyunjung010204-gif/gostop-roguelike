@@ -33,6 +33,7 @@ import type { Yokai } from './core/yokai';
 const canvas = document.getElementById('gl') as HTMLCanvasElement;
 const stage = new Stage(canvas);
 const table = new TableView(stage);
+stage.armsFollow = table.group;
 let run: Run;
 let lastDiff: DiffId = (localStorage.getItem('gostop-diff') as DiffId) || 'normal';
 
@@ -379,14 +380,17 @@ function sacrificeDialog(titleText: string, desc: string, cancel: string | null)
 }
 
 async function doSacrifice(p: Part) {
+  // 자르기 전 몸으로 장면을 찍고, 끝난 뒤 몸 상태를 바꾼다
+  const before = { ...run.body };
+  const hidden = [...ui().children].filter((e) => (e as HTMLElement).style.visibility !== 'hidden') as HTMLElement[];
+  for (const e of hidden) e.style.visibility = 'hidden';
+  const tv = table.group.visible;
+  table.group.visible = true;
+  await stage.sacrifice(p, before);
+  table.group.visible = tv;
+  for (const e of hidden) e.style.visibility = '';
   const msg = run.sacrifice(p);
-  sfx.hit(true);
-  sfx.lose();
-  stage.flash('#5a0000', 1);
-  stage.shakeCam(0.5);
-  const sp = h('div', { class: 'splat' });
-  ui().append(sp);
-  setTimeout(() => sp.remove(), 2600);
+  stage.setBody(run.body);
   await pop(`${PART_INFO[p].name}을(를) 바쳤다`, PART_INFO[p].ability, true, 2200);
   for (const l of msg.split('\n').slice(1)) toast(l, 3200);
   updateBlind();
@@ -435,6 +439,7 @@ function bodyIcons() {
 
 // 한쪽 눈을 잃으면 화면 그쪽이 어둠에 잠긴다
 function updateBlind() {
+  stage.setBody(run.body);
   let el = document.getElementById('blind');
   if (!el) { el = h('div', { id: 'blind' }); document.body.append(el); }
   if (!run) { el.className = ''; return; }
@@ -1027,4 +1032,4 @@ clearTip();
 title();
 
 // 디버그·시험용 손잡이
-(window as any).__game = { get run() { return run; }, refresh: () => { hud?.update(); updateBlind(); }, stage, table, battle, marketplace, finale, shopScreen, marketScreen, clawScreen, altarScreen, endingFlow, endingScene, execution, newRun: (d?: DiffId) => { if (d) lastDiff = d; newRun(); } };
+(window as any).__game = { get run() { return run; }, refresh: () => { hud?.update(); updateBlind(); }, stage, table, battle, marketplace, finale, shopScreen, marketScreen, clawScreen, altarScreen, endingFlow, endingScene, execution, doSacrifice, newRun: (d?: DiffId) => { if (d) lastDiff = d; newRun(); } };

@@ -6,33 +6,53 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { blanketTexture, woodTexture, paperDoorTexture, setAniso } from './textures';
-import { drawYokai, drawEye, YW, YH } from './yokaiArt';
+import { buildYokai, type YokaiRig } from './yokai3d';
+import { PlayerArms, stainTexture, sacrificeCine } from './player3d';
+import { BloodSpray } from './flesh';
+import type { Body, Part } from '../core/body';
 import { tweenUpdate, tween, ease } from './tween';
 import type { Yokai } from '../core/yokai';
 
 const FilmShader = {
-  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, vignette: { value: 1.05 }, grain: { value: 0.035 }, tint: { value: new THREE.Vector3(1.0, 0.94, 0.86) }, flash: { value: 0 }, flashColor: { value: new THREE.Vector3(1, 0.2, 0.1) } },
+  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, vignette: { value: 1.15 }, grain: { value: 0.06 }, tint: { value: new THREE.Vector3(1.0, 0.92, 0.82) }, flash: { value: 0 }, flashColor: { value: new THREE.Vector3(1, 0.2, 0.1) }, res: { value: new THREE.Vector2(960, 540) }, glitch: { value: 0 }, pulse: { value: 0 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float time; uniform float vignette; uniform float grain; uniform vec3 tint; uniform float flash; uniform vec3 flashColor;
+    uniform sampler2D tDiffuse; uniform float time; uniform float vignette; uniform float grain; uniform vec3 tint; uniform float flash; uniform vec3 flashColor; uniform vec2 res; uniform float glitch; uniform float pulse;
     varying vec2 vUv;
     float rand(vec2 co){ return fract(sin(dot(co, vec2(12.9898,78.233))) * 43758.5453); }
+    float bayer(vec2 p){ vec2 q = mod(floor(p), 4.0); int i = int(q.x + q.y * 4.0);
+      float m[16]; m[0]=0.;m[1]=8.;m[2]=2.;m[3]=10.;m[4]=12.;m[5]=4.;m[6]=14.;m[7]=6.;m[8]=3.;m[9]=11.;m[10]=1.;m[11]=9.;m[12]=15.;m[13]=7.;m[14]=13.;m[15]=5.;
+      for (int k = 0; k < 16; k++) if (k == i) return m[k] / 16.0; return 0.0; }
     void main(){
+      // 낡은 비디오테이프: 가끔 줄이 밀리고 화면이 떨린다
       vec2 uv = vUv;
-      // 약한 색수차
-      vec2 d = (uv - 0.5) * 0.0025;
+      float band = step(0.985 - glitch * 0.2, rand(vec2(floor(uv.y * 60.0), floor(time * 14.0))));
+      uv.x += band * (rand(vec2(time, uv.y)) - 0.5) * (0.02 + glitch * 0.06);
+      uv.x += sin(uv.y * 300.0 + time * 40.0) * 0.0006 * (1.0 + glitch * 8.0);
+      vec2 d = (uv - 0.5) * (0.003 + glitch * 0.01);
       vec3 col = vec3(texture2D(tDiffuse, uv + d).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - d).b);
-      col *= tint;
-      float v = smoothstep(0.95, 0.25, length(uv - 0.5) * vignette);
-      col *= mix(0.25, 1.0, v);
+      // 바랜 색: 채도를 빼고 누렇게
+      float l = dot(col, vec3(0.299, 0.587, 0.114));
+      col = mix(vec3(l), col, 0.72) * tint;
+      // 어두운 곳은 더 깊게 (그림자 속에 무엇이 있는지 모르게)
+      col = pow(col, vec3(1.18));
+      float v = smoothstep(0.92, 0.18, length((vUv - 0.5) * vec2(1.25, 1.0)) * vignette);
+      col *= mix(0.12, 1.0, v);
+      // 체력이 낮으면 가장자리가 붉게 맥박친다
+      col = mix(col, vec3(0.35, 0.0, 0.0), pulse * (1.0 - v) * 0.85);
+      // 거친 입자와 주사선
       col += (rand(uv * (time + 1.0)) - 0.5) * grain;
+      col *= 0.94 + 0.06 * sin(vUv.y * res.y * 3.14159);
+      // 색 단계를 줄이고 디더링 (싸구려 플라스틱 질감을 지운다)
+      float lv = 22.0;
+      col = floor(col * lv + bayer(gl_FragCoord.xy / 2.0)) / lv;
       col = mix(col, flashColor, flash * (1.0 - v * 0.6));
       gl_FragColor = vec4(col, 1.0);
     }`,
 };
 
-const CAM = new THREE.Vector3(0, 7.0, 7.2);
-const LOOK = new THREE.Vector3(0, 0.6, -0.4);
+const CAM = new THREE.Vector3(0, 6.3, 7.9);
+const LOOK = new THREE.Vector3(0, 1.0, -0.6);
 const YOKAI_Y = 1.9;
 
 export class Stage {
@@ -45,8 +65,20 @@ export class Stage {
   candle!: THREE.PointLight;
   flame!: THREE.Sprite;
   yokaiGroup = new THREE.Group();
-  yokaiMesh: THREE.Mesh | null = null;
-  yokaiEyes: THREE.Sprite[] = [];
+  rig: YokaiRig | null = null;
+  look = new THREE.Vector3(0, 6.5, 7);
+  private hitGlow = 0;
+  private glowColor = new THREE.Color('#ff3020');
+  rimLight!: THREE.SpotLight;
+  underLight!: THREE.PointLight;
+  faceLight!: THREE.SpotLight;
+  arms = new PlayerArms();
+  armsFollow: THREE.Object3D | null = null;
+  blood = new BloodSpray(4000);
+  bloodFloor = 0;
+  camPose: { pos: THREE.Vector3; look: THREE.Vector3 } | null = null;
+  private stains: THREE.Mesh[] = [];
+  private stainN = 0;
   embers!: THREE.Points;
   onFrame: ((t: number, dt: number) => void)[] = [];
   private shake = 0;
@@ -57,7 +89,8 @@ export class Stage {
 
   constructor(public canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer.setPixelRatio(1);
+    canvas.style.imageRendering = 'pixelated';
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -69,7 +102,7 @@ export class Stage {
     this.camera.lookAt(LOOK);
 
     this.scene.background = new THREE.Color('#030202');
-    this.scene.fog = new THREE.FogExp2('#050302', 0.055);
+    this.scene.fog = new THREE.FogExp2('#040202', 0.07);
 
     this.buildRoom();
 
@@ -117,7 +150,7 @@ export class Stage {
     s.add(door);
 
     // 빛
-    s.add(new THREE.HemisphereLight('#3a3050', '#0a0604', 0.35));
+    s.add(new THREE.HemisphereLight('#2a2840', '#050302', 0.12));
     // 손패를 읽을 수 있게 비추는 약한 보조광 (그림자 없음)
     const fill = new THREE.PointLight('#ffd6a0', 14, 7, 1.6);
     fill.position.set(-0.6, 3.2, 4.2);
@@ -160,53 +193,53 @@ export class Stage {
 
     this.yokaiGroup.position.set(0, YOKAI_Y, -3.9);
     s.add(this.yokaiGroup);
+    s.add(this.arms.group, this.blood.points);
+    (this.blood.points.material as THREE.PointsMaterial).size = 0.07;
+    // 요괴 윤곽을 뒤에서 차갑게 긁는 빛, 아래에서 비추는 촛불 반사
+    this.rimLight = new THREE.SpotLight('#5a7ab8', 45, 16, 0.6, 0.8, 1.5);
+    this.rimLight.position.set(-2.5, 7, -9);
+    this.rimLight.target.position.set(0, 2, -3.9);
+    s.add(this.rimLight, this.rimLight.target);
+    this.underLight = new THREE.PointLight('#ff7a3a', 14, 7, 1.4);
+    this.underLight.position.set(0.8, 0.35, -1.2);
+    s.add(this.underLight);
+    // 얼굴을 아래에서 치켜 비추는 촛불빛 (괴담 조명)
+    const face = new THREE.SpotLight('#ff9050', 26, 12, 0.4, 0.95, 1.3);
+    face.position.set(1.6, 0.3, 1.4);
+    face.target.position.set(0, 2.2, -3.4);
+    s.add(face, face.target);
+    this.faceLight = face;
   }
 
   setYokai(y: Yokai | null) {
-    if (this.yokaiMesh) { this.yokaiGroup.remove(this.yokaiMesh); (this.yokaiMesh.material as THREE.Material).dispose(); }
-    for (const e of this.yokaiEyes) this.yokaiGroup.remove(e);
-    this.yokaiEyes = [];
-    this.yokaiMesh = null;
+    if (this.rig) { this.yokaiGroup.remove(this.rig.group); this.rig.dispose(); this.rig = null; }
     this.yokaiGroup.scale.setScalar(1);
     this.yokaiGroup.rotation.set(0, 0, 0);
     this.yokaiGroup.position.set(0, YOKAI_Y, -3.9);
+    this.hitGlow = 0;
     if (!y) return;
-    const cv = document.createElement('canvas');
-    cv.width = YW; cv.height = YH;
-    const d = drawYokai(cv.getContext('2d')!, y);
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    const h = 7.4, w = (h * YW) / YH;
-    this.yokaiMesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.02, roughness: 1, emissive: new THREE.Color(y.body), emissiveIntensity: 0.08, side: THREE.DoubleSide }));
-    this.yokaiGroup.add(this.yokaiMesh);
-    // 눈: 빛 번짐이 걸리도록 별도 스프라이트
-    for (const e of d.eyes) {
-      const ecv = document.createElement('canvas');
-      ecv.width = ecv.height = 128;
-      drawEye(ecv.getContext('2d')!, 64, 64, 22, y.eye);
-      const et = new THREE.CanvasTexture(ecv);
-      et.colorSpace = THREE.SRGBColorSpace;
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: et, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-      const sz = (e.r / 22) * 0.75;
-      sp.scale.set(sz, sz, 1);
-      sp.position.set((e.x - 0.5) * w, (0.5 - e.y) * h, 0.05);
-      this.yokaiGroup.add(sp);
-      this.yokaiEyes.push(sp);
-    }
-    // 등장: 어둠에서 떠오름
-    this.yokaiGroup.position.y = -2;
-    tween(1400, (k) => { this.yokaiGroup.position.y = -2 + k * (YOKAI_Y + 2); }, ease.outCubic);
+    this.rig = buildYokai(y);
+    this.yokaiGroup.add(this.rig.group);
+    // 등장: 어둠 속에서 천천히 몸을 일으킨다
+    this.yokaiGroup.position.y = YOKAI_Y - 2.6;
+    tween(2200, (k) => { this.yokaiGroup.position.y = YOKAI_Y - 2.6 + k * 2.6; }, ease.outCubic);
+  }
+
+  private setGlow(color: string, amt: number) {
+    this.glowColor.set(color);
+    this.hitGlow = amt;
   }
 
   async yokaiHit(strength = 1) {
     this.shakeCam(0.18 * strength);
     this.flash('#ff2a1a', 0.35 * Math.min(1.5, strength));
-    const m = this.yokaiMesh?.material as THREE.MeshStandardMaterial | undefined;
-    if (m) await tween(500, (k) => { m.emissiveIntensity = 0.08 + (1 - k) * 1.2; m.emissive.set('#ff3020'); }, ease.outCubic);
-    if (m && this.yokaiMesh) m.emissive.set('#000');
+    this.rig?.head.rotation.set(-0.35 * strength, 0, 0.4 * (Math.random() < 0.5 ? -1 : 1));
+    await tween(500, (k) => this.setGlow('#ff3020', (1 - k) * 1.2), ease.outCubic);
+    this.hitGlow = 0;
   }
 
   async yokaiLaugh() {
+    this.rig?.laugh();
     const g = this.yokaiGroup;
     const y0 = g.position.y;
     await tween(700, (k) => { g.position.y = y0 + Math.sin(k * Math.PI * 6) * 0.12 * (1 - k); g.scale.setScalar(1 + Math.sin(k * Math.PI) * 0.06); });
@@ -215,25 +248,25 @@ export class Stage {
   async yokaiDie() {
     const g = this.yokaiGroup;
     this.flash('#ffffff', 0.6);
-    const m = this.yokaiMesh?.material as THREE.MeshStandardMaterial | undefined;
-    await tween(1600, (k) => {
+    this.rig?.laugh();
+    await tween(1800, (k) => {
       g.position.y = YOKAI_Y - k * 5;
-      g.rotation.z = Math.sin(k * 30) * 0.05 * (1 - k);
-      if (m) { m.opacity = 1 - k; m.emissiveIntensity = 1.5 * (1 - k); m.emissive.set('#ffffff'); }
-      for (const e of this.yokaiEyes) (e.material as THREE.SpriteMaterial).opacity = 1 - k;
+      g.rotation.z = Math.sin(k * 30) * 0.05 * (1 - k) + k * 0.4;
+      this.setGlow('#ffffff', 1.5 * Math.sin(k * Math.PI));
     }, ease.inOutCubic);
+    this.hitGlow = 0;
   }
 
   // 처형 동작: 요괴마다 다르게 다가와 덮친다
   async execute(kind: string) {
     const g = this.yokaiGroup;
-    const m = this.yokaiMesh?.material as THREE.MeshStandardMaterial | undefined;
     const p0 = g.position.clone();
+    this.rig?.laugh();
     const lunge = (ms: number, to: [number, number, number], scale: number, e = ease.inCubic) => {
       const from = g.position.clone(), s0 = g.scale.x;
       return tween(ms, (k) => { g.position.set(from.x + (to[0] - from.x) * k, from.y + (to[1] - from.y) * k, from.z + (to[2] - from.z) * k); g.scale.setScalar(s0 + (scale - s0) * k); }, e);
     };
-    const glow = (color: string, ms: number, amt = 1.4) => m && tween(ms, (k) => { m.emissive.set(color); m.emissiveIntensity = Math.sin(k * Math.PI) * amt; });
+    const glow = (color: string, ms: number, amt = 1.4) => tween(ms, (k) => this.setGlow(color, Math.sin(k * Math.PI) * amt));
     switch (kind) {
       case 'burn':
       case 'breath':
@@ -243,7 +276,7 @@ export class Stage {
         break;
       case 'dark':
         await lunge(2600, [0, 3.2, -1.5], 2.6, ease.inOutCubic);
-        for (const e of this.yokaiEyes) e.scale.multiplyScalar(1.6);
+        this.rig?.eyes.forEach((e) => e.scale.multiplyScalar(1.6));
         await lunge(400, [0, 5.6, 3.6], 3.4);
         break;
       case 'crush':
@@ -284,7 +317,57 @@ export class Stage {
         this.shakeCam(0.8);
         break;
     }
+    this.rig?.laugh();
     this.flash('#000000', 1);
+    this.hitGlow = 0;
+  }
+
+  // 카메라를 옮긴다 (연출용)
+  moveCam(pos: THREE.Vector3, look: THREE.Vector3, ms: number) {
+    const p0 = (this.camPose?.pos ?? CAM).clone(), l0 = (this.camPose?.look ?? LOOK).clone();
+    this.camPose = { pos: p0.clone(), look: l0.clone() };
+    const cp = this.camPose;
+    return tween(ms, (k) => { cp.pos.lerpVectors(p0, pos, k); cp.look.lerpVectors(l0, look, k); }, ease.inOutCubic);
+  }
+  async resetCam(ms: number) {
+    await this.moveCam(CAM.clone(), LOOK.clone(), ms);
+    this.camPose = null;
+  }
+
+  // 핏자국: 상이나 바닥에 남아 지워지지 않는다
+  stain(x: number, z: number, r: number, y = 0.004) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshStandardMaterial({ map: stainTexture(this.stainN), transparent: true, depthWrite: false, roughness: 0.12, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2 }));
+    m.rotation.set(-Math.PI / 2, 0, Math.random() * 6.28);
+    m.position.set(x, y + this.stainN * 0.0002, z);
+    this.stainN++;
+    m.scale.setScalar(0.2);
+    tween(500, (k) => m.scale.setScalar(0.2 + 0.8 * k), ease.outCubic);
+    this.scene.add(m);
+    this.stains.push(m);
+    if (this.stains.length > 60) { const o = this.stains.shift()!; this.scene.remove(o); o.geometry.dispose(); }
+  }
+  clearStains() { for (const m of this.stains) { this.scene.remove(m); m.geometry.dispose(); } this.stains = []; }
+
+  yokaiMouth() {
+    const h = this.rig?.head;
+    if (!h) return new THREE.Vector3(0, 2.4, -3.2);
+    return h.localToWorld(new THREE.Vector3(0, -0.35, 0.7));
+  }
+
+  setBody(b: Body) { this.arms.setBody(b); }
+
+  // 제물 장면: 팔·다리를 자르고 눈을 파낸다
+  async sacrifice(p: Part, b: Body) {
+    this.arms.setBody(b);
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const self = this;
+    await sacrificeCine({
+      scene: this.scene, camera: this.camera, arms: this.arms, blood: this.blood,
+      get bloodFloor() { return 0; }, set bloodFloor(v: number) { self.bloodFloor = v; },
+      moveCam: (a, l, ms) => this.moveCam(a, l, ms), resetCam: (ms) => this.resetCam(ms),
+      flash: (c, a) => this.flash(c, a), shakeCam: (a) => this.shakeCam(a),
+      stain: (x, z, r, y) => this.stain(x, z, r, y), yokaiMouth: () => this.yokaiMouth(), yokaiLaugh: () => { this.rig?.laugh(); },
+    }, p);
   }
 
   shakeCam(a: number) { this.shake = Math.max(this.shake, a); }
@@ -296,8 +379,12 @@ export class Stage {
   }
 
   resize() {
-    const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
+    const cw = this.canvas.clientWidth || innerWidth, ch = this.canvas.clientHeight || innerHeight;
+    // 낮은 해상도로 그려 크게 늘린다 (옛 공포 게임처럼). 패는 읽힐 만큼.
+    const k = Math.min(1, 640 / ch);
+    const w = Math.round(cw * k), h = Math.round(ch * k);
     this.renderer.setSize(w, h, false);
+    this.film.uniforms.res.value.set(w, h);
     this.camera.aspect = w / h;
     // 세로 화면이면 더 멀리서 본다
     this.camera.fov = w / h < 1.2 ? 66 : 44;
@@ -325,21 +412,28 @@ export class Stage {
       p.setX(i, p.getX(i) + Math.sin(t + i) * dt * 0.1);
     }
     p.needsUpdate = true;
-    // 요괴 숨쉬기
-    if (this.yokaiMesh) {
-      this.yokaiMesh.scale.set(1 + Math.sin(t * 1.3) * 0.012, 1 + Math.sin(t * 1.3 + 0.5) * 0.018, 1);
-      this.yokaiGroup.rotation.y = Math.sin(t * 0.4) * 0.04;
-      for (const [i, e] of this.yokaiEyes.entries()) {
-        // 가끔 눈을 깜빡임
-        const blink = (t + i * 0.13) % 5.3 < 0.12 ? 0.1 : 1;
-        e.scale.y = e.scale.x * blink;
+    // 요괴: 숨, 경련, 시선, 턱
+    if (this.rig) {
+      this.rig.update(t, dt, this.look);
+      for (const m of this.rig.skins) {
+        if (!m.userData.e0) m.userData.e0 = { c: m.emissive.clone(), i: m.emissiveIntensity };
+        const e0 = m.userData.e0 as { c: THREE.Color; i: number };
+        if (this.hitGlow > 0.01) { m.emissive.copy(this.glowColor); m.emissiveIntensity = this.hitGlow; }
+        else { m.emissive.copy(e0.c); m.emissiveIntensity = e0.i; }
       }
+      this.rimLight.intensity = 45 + Math.sin(t * 0.7) * 10;
+      this.underLight.intensity = 14 * f;
+      this.faceLight.intensity = 26 * f * f;
     }
     // 카메라 흔들림
     const sx = (Math.random() - 0.5) * this.shake, sy = (Math.random() - 0.5) * this.shake;
     this.shake *= 0.9;
-    this.camera.position.set(CAM.x + sx, CAM.y + sy, CAM.z);
-    this.camera.lookAt(LOOK.x + sx * 0.3, LOOK.y, LOOK.z);
+    const cp = this.camPose?.pos ?? CAM, cl = this.camPose?.look ?? LOOK;
+    this.camera.position.set(cp.x + sx, cp.y + sy, cp.z);
+    this.camera.lookAt(cl.x + sx * 0.3, cl.y, cl.z);
+    this.arms.group.visible = this.armsFollow ? this.armsFollow.visible : false;
+    this.arms.update(t);
+    this.blood.update(dt, this.bloodFloor);
     for (const fn of this.onFrame) fn(t, dt);
     this.film.uniforms.time.value = t;
     if (this.override) {

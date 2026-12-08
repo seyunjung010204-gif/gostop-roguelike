@@ -76,6 +76,23 @@ function thump(vol: number, freq = 1800, q = 1.2, dur = 0.09, when = 0) {
   n.start(t);
 }
 
+function squelch(when = 0) {
+  const c = ac();
+  const t = c.currentTime + when;
+  for (let i = 0; i < 3; i++) {
+    const n = noise(c, 0.3);
+    const f = c.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(1400 - i * 300, t + i * 0.07);
+    f.frequency.exponentialRampToValueAtTime(180, t + i * 0.07 + 0.2);
+    f.Q.value = 8;
+    const g = c.createGain();
+    env(c, g, t + i * 0.07, 0.01, 0.5 - i * 0.12, 0.2);
+    n.connect(f).connect(g).connect(master!);
+    n.start(t + i * 0.07);
+  }
+}
+
 export const sfx = {
   get muted() { return muted; },
   toggleMute() {
@@ -114,6 +131,24 @@ export const sfx = {
   hit(big = false) { tone(big ? 70 : 110, 0.6, 'sawtooth', 0.25, 0, 40); thump(0.6, 400, 0.6, 0.3); },
   // 점수 세기 '틱'
   tick(i: number) { tone(400 + i * 40, 0.06, 'triangle', 0.08); },
+  // 쇠날이 살과 뼈를 지나는 소리
+  chop() { thump(0.9, 5200, 3, 0.05); tone(1900, 0.25, 'triangle', 0.08, 0, 1200); thump(1, 260, 0.7, 0.22, 0.01); thump(0.7, 900, 2.5, 0.06, 0.04); squelch(0.07); },
+  // 질척한 살 소리
+  squelch(when = 0) { squelch(when); },
+  // 뼈가 꺾이는 소리
+  crack() { for (let i = 0; i < 4; i++) thump(0.5, 2600 - i * 300, 6, 0.025, i * 0.018); },
+  // 칼날을 들어 올리는 쇳소리
+  scrape() { thump(0.25, 6000, 8, 0.6); tone(2600, 0.7, 'sawtooth', 0.015, 0, 3100); },
+  // 낮은 심장 박동 (체력이 낮을 때)
+  heart() { tone(55, 0.18, 'sine', 0.5, 0, 40); thump(0.25, 90, 1, 0.1); tone(50, 0.2, 'sine', 0.35, 0.22, 38); },
+  // 숨을 삼키는 비명 (사람 목소리 비슷한 성대 잡음)
+  scream() { const c = ac(); const t = c.currentTime; const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(420, t); o.frequency.linearRampToValueAtTime(760, t + 0.25); o.frequency.linearRampToValueAtTime(380, t + 1.3);
+    const lfo = c.createOscillator(); lfo.frequency.value = 7; const lg = c.createGain(); lg.gain.value = 25; lfo.connect(lg).connect(o.frequency);
+    const g = c.createGain(); env(c, g, t, 0.05, 0.12, 1.3);
+    const f1 = c.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = 900; f1.Q.value = 4;
+    const f2 = c.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 2400; f2.Q.value = 6;
+    const mix = c.createGain(); o.connect(f1).connect(mix); o.connect(f2).connect(mix); mix.connect(g).connect(master!);
+    o.start(t); lfo.start(t); o.stop(t + 1.5); lfo.stop(t + 1.5); },
   laugh() { for (let i = 0; i < 6; i++) tone(180 - i * 8, 0.12, 'sawtooth', 0.08, i * 0.11, 120); },
   lose() { tone(220, 1.2, 'sawtooth', 0.12, 0, 80); tone(110, 1.5, 'sine', 0.2, 0.1, 55); },
   win() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.5, 'triangle', 0.12, i * 0.12)); },

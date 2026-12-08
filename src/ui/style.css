@@ -399,3 +399,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .end-after td { padding: 3px 14px; text-align: left; border-bottom: 1px dashed rgba(200,180,140,.15); }
 .end-after td:last-child { text-align: right; font-family: var(--brush); font-size: 20px; }
 @media (max-width: 760px) { .end-head { margin-top: -30px; } .stat.wide { min-width: 150px; } .tl { width: 32px; height: 52px; } }
+
+/* 화면에 튄 피 */
+.gore-screen { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 60; mix-blend-mode: multiply; opacity: 0.95; transition: transform 5s cubic-bezier(.4,0,.9,.6), opacity 2.5s ease; }
+.gore-screen.drip { transform: translateY(6vh) scaleY(1.08); }
+.gore-screen.gone { opacity: 0; }
